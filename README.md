@@ -1,1 +1,1 @@
-# go-analyzer
+# kkudrok_go
