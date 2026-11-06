@@ -12,6 +12,9 @@ dependencies = []
 
 [project.scripts]
 kkudrok-go = "memory_input.__main__:main"
+kkudrok-pcheader = "pcheader.__main__:main"
+kkudrok-moduledata = "moduledata.__main__:main"
+kkudrok-runtime-metadata = "runtime_metadata.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["memory_input*"]
+include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*"]
