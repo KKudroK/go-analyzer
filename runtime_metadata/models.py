@@ -9,10 +9,15 @@ class Limits:
     max_members: int = 4096
     max_name_bytes: int = 65536
     max_read_bytes: int = 64 * 1024 * 1024
+    max_pc_steps: int = 65536
+    max_pc_stream_bytes: int = 1024 * 1024
+    max_pc_intervals: int = 1_000_000
 
     def __post_init__(self):
         ceilings = dict(max_functions=1_000_000, max_types=100_000, max_members=65536,
-                        max_name_bytes=4*1024*1024, max_read_bytes=256*1024*1024)
+                        max_name_bytes=4*1024*1024, max_read_bytes=256*1024*1024,
+                        max_pc_steps=1_000_000, max_pc_stream_bytes=16*1024*1024,
+                        max_pc_intervals=2_000_000)
         for name, ceiling in ceilings.items():
             value = getattr(self, name)
             if type(value) is not int or not 1 <= value <= ceiling:

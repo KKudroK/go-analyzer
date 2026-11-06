@@ -1,9 +1,35 @@
 """Go 1.26 runtime/runtime2.go _func and runtime/symtab.go functab decoding."""
 import struct
+from dataclasses import replace
 
 from moduledata import parse_moduledata
 from .models import Limits, RecoveryReport
 from .reader import Reader, DecodeError, require, add_issue, slice_bounds
+
+
+_SOURCE_TABLE_CHECKS = frozenset(
+    f'{check}:{name}' for name in ('cutab', 'filetab')
+    for check in ('slice', 'slice_mapping', 'table_address', 'table_extent'))
+
+
+def function_candidate_usable(candidate):
+    """Isolate source-table damage without accepting unrelated module failures."""
+    failures = {c.name for c in candidate.checks if c.status == 'fail'}
+    return candidate.status != 'invalid' or bool(failures) and failures <= _SOURCE_TABLE_CHECKS
+
+
+def source_table_bounds(candidate, name):
+    """Never use a descriptor that failed its link, mapping, or extent checks."""
+    require(name in ('cutab', 'filetab'), 'not_a_source_table')
+    descriptor = candidate.module.slice(name)
+    address = candidate.address + descriptor.offset
+    gaps = tuple(replace(g, start=max(address, g.start), end=min(address+24, g.end))
+                 for g in candidate.prefix_read.gaps if g.start < address+24 and address < g.end)
+    require(descriptor.complete, 'missing_'+name, status='partial', address=address, size=24, gaps=gaps)
+    failures = [c.name for c in candidate.checks
+                if c.status == 'fail' and c.name in _SOURCE_TABLE_CHECKS and c.name.endswith(':'+name)]
+    require(not failures, 'invalid_'+name, address=address, size=24)
+    return slice_bounds(candidate.module, name)
 
 
 class TextMap:
@@ -53,7 +79,7 @@ def recover_functions(memory, module_address, *, limits=None):
     result = RecoveryReport('functions', module_address, None, [], [], candidate.status)
     reader = Reader(memory, limits)
     try:
-        require(candidate.status != 'invalid', 'invalid_moduledata')
+        require(function_candidate_usable(candidate), 'invalid_moduledata')
         require(candidate.header is not None and candidate.header.header_valid,
                 'missing_pcheader', status='partial')
         count = candidate.header.header.nfunc
@@ -61,7 +87,10 @@ def recover_functions(memory, module_address, *, limits=None):
         pcln = slice_bounds(module, 'pclntable')
         names = slice_bounds(module, 'funcnametab')
         pctab = slice_bounds(module, 'pctab')
-        cutab = slice_bounds(module, 'cutab')
+        try:
+            cutab = source_table_bounds(candidate, 'cutab')
+        except DecodeError as exc:
+            cutab = exc
         ftab = slice_bounds(module, 'ftab')
         require(ftab[0] == pcln[0] and module.slice('ftab').length == count+1, 'ftab_link')
         text = TextMap(memory, candidate)
@@ -96,8 +125,11 @@ def recover_functions(memory, module_address, *, limits=None):
                     add_issue(record, exc)
                 for name in ('pcsp','pcfile','pcln'):
                     require(meta[name] == 0 or meta[name] < pctab[1]-pctab[0], 'invalid_'+name)
-                require(meta['cu_offset'] == 0xffffffff or meta['cu_offset']*4 < cutab[1]-cutab[0],
-                        'invalid_cu_offset')
+                if meta['cu_offset'] != 0xffffffff:
+                    if isinstance(cutab, DecodeError):
+                        add_issue(record, cutab)
+                    else:
+                        require(meta['cu_offset']*4 < cutab[1]-cutab[0], 'invalid_cu_offset')
                 n = meta['npcdata']+meta['nfuncdata']
                 require(n <= limits.max_members, 'auxiliary_limit', status='partial')
                 raw = reader.read(address+44, n*4, pcln)
