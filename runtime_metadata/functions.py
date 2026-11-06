@@ -8,19 +8,19 @@ from .reader import Reader, DecodeError, require, add_issue, slice_bounds
 
 
 _SOURCE_TABLE_CHECKS = frozenset(
-    f'{check}:{name}' for name in ('cutab', 'filetab')
+    f'{check}:{name}' for name in ('funcnametab', 'cutab', 'filetab')
     for check in ('slice', 'slice_mapping', 'table_address', 'table_extent'))
 
 
 def function_candidate_usable(candidate):
-    """Isolate source-table damage without accepting unrelated module failures."""
+    """Isolate name/source-table damage without accepting unrelated module failures."""
     failures = {c.name for c in candidate.checks if c.status == 'fail'}
     return candidate.status != 'invalid' or bool(failures) and failures <= _SOURCE_TABLE_CHECKS
 
 
 def source_table_bounds(candidate, name):
     """Never use a descriptor that failed its link, mapping, or extent checks."""
-    require(name in ('cutab', 'filetab'), 'not_a_source_table')
+    require(name in ('funcnametab', 'cutab', 'filetab'), 'not_a_source_table')
     descriptor = candidate.module.slice(name)
     address = candidate.address + descriptor.offset
     gaps = tuple(replace(g, start=max(address, g.start), end=min(address+24, g.end))
@@ -85,7 +85,10 @@ def recover_functions(memory, module_address, *, limits=None):
         count = candidate.header.header.nfunc
         result.expected_count = count
         pcln = slice_bounds(module, 'pclntable')
-        names = slice_bounds(module, 'funcnametab')
+        try:
+            names = source_table_bounds(candidate, 'funcnametab')
+        except DecodeError as exc:
+            names = exc
         pctab = slice_bounds(module, 'pctab')
         try:
             cutab = source_table_bounds(candidate, 'cutab')
@@ -106,7 +109,8 @@ def recover_functions(memory, module_address, *, limits=None):
                 record.update(entry_offset=entry, end_offset=end, func_offset=funcoff)
                 record['entry_pc'] = text.pc(entry)
                 record['code_ranges'] = text.ranges(entry, end)
-                require(funcoff % 4 == 0 and funcoff >= count*8+4, 'invalid_func_offset')
+                require(funcoff % 4 == 0 and count*8+4 <= funcoff
+                        and funcoff+44 <= pcln[1]-pcln[0], 'invalid_func_offset')
                 address = pcln[0]+funcoff
                 record['func_address'] = address
                 raw = reader.read(address, 44, pcln)
@@ -118,6 +122,8 @@ def recover_functions(memory, module_address, *, limits=None):
                 require(meta['entry_offset'] == entry, 'func_entry_mismatch')
                 # A name failure does not erase independently decoded metadata.
                 try:
+                    if isinstance(names, DecodeError):
+                        raise names
                     require(0 <= meta['name_offset'] < names[1]-names[0], 'invalid_name_offset')
                     record['name'] = reader.cstring(names[0]+meta['name_offset'], names)
                     require(bool(record['name']), 'empty_function_name')

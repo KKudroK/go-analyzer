@@ -250,14 +250,25 @@ def recover_pc_metadata(memory,module_address,*,limits=None):
 
 
 def lookup_pc(report,pc):
+    return _lookup_pc(report,pc,report.complete)
+
+
+def lookup_pcs(report,pcs):
+    """Query many instruction PCs without rescanning report completion per PC."""
+    complete=report.complete
+    for pc in pcs:
+        yield _lookup_pc(report,pc,complete)
+
+
+def _lookup_pc(report,pc,complete):
     if type(pc) is not int or not 0<=pc<1<<64:raise ValueError('PC must be inside the 64-bit address space')
     matches=set();i=bisect_right(report._starts,pc)-1
     while i>=0 and report._max_ends[i]>pc:
         start,end,index=report._index[i]
         if start<=pc<end:matches.add(index)
         i-=1
-    if not matches:return PCMetadataQuery(pc,'unavailable',None,{},report.complete,'function_not_found')
-    if len(matches)>1:return PCMetadataQuery(pc,'invalid',None,{},report.complete,'ambiguous_function_ranges')
+    if not matches:return PCMetadataQuery(pc,'unavailable',None,{},complete,'function_not_found')
+    if len(matches)>1:return PCMetadataQuery(pc,'invalid',None,{},complete,'ambiguous_function_ranges')
     index=matches.pop();fn=report.functions[index]
     fields={}
     for name,kind,source_file in [('sp_delta','pcsp',False),('file_index','pcfile',False),
@@ -270,4 +281,4 @@ def lookup_pc(report,pc):
         status='unavailable' if all(v['status']=='unavailable' for v in fields.values()) else 'partial'
     identity={k:fn[k] for k in ('index','name','entry_pc','function_status','start_line')}
     identity['module_address']=report.module_address
-    return PCMetadataQuery(pc,status,identity,fields,report.complete)
+    return PCMetadataQuery(pc,status,identity,fields,complete)
