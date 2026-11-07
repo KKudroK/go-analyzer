@@ -22,10 +22,12 @@ kkudrok-code-recovery = "code_recovery.__main__:main"
 kkudrok-goroutines = "goroutine_recovery.__main__:main"
 kkudrok-heap = "heap_recovery.__main__:main"
 kkudrok-object-context = "object_context.__main__:main"
+kkudrok-analysis-scope = "analysis_scope.__main__:main"
 kkudrok-control-flow = "control_flow.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*", "runtime_state*", "goroutine_recovery*", "heap_recovery*", "object_context*", "control_flow*"]
+include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*", "runtime_state*", "goroutine_recovery*", "heap_recovery*", "object_context*", "control_flow*", "analysis_scope*"]
 
 [tool.setuptools.package-data]
 runtime_state = ["profiles/*.json"]
+analysis_scope = ["data/*.json"]

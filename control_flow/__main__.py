@@ -10,6 +10,7 @@ from code_recovery.disassemble import DecoderUnavailable
 from .models import GraphLimits
 from .recovery import recover_control_flow
 from .output import write_text
+from analysis_scope.cli import add_scope_arguments,scope_options
 
 
 def main(argv=None):
@@ -26,6 +27,7 @@ def main(argv=None):
     for cls,prefix in ((CodeLimits,''),(RuntimeLimits,''),(GraphLimits,''),(Limits,'metadata_')):
         for name,value in vars(cls()).items():
             parser.add_argument('--'+(prefix+name).replace('_','-'),type=lambda v:int(v,0),default=value)
+    add_scope_arguments(parser,control=True)
     try:
         args = parser.parse_args(argv)
         def limits(cls,prefix=''):
@@ -35,6 +37,7 @@ def main(argv=None):
             with_goroutines=args.with_goroutines,allgs_address=args.allgs_address,
             code_limits=limits(CodeLimits),runtime_limits=limits(RuntimeLimits),
             graph_limits=limits(GraphLimits),metadata_limits=limits(Limits,'metadata_'))
+        options.update(scope_options(args,control=True))
         with ProcessMemory.open(args.core,args.manifest) as memory:
             report = recover_control_flow(memory,args.moduledata_address,**options)
         if args.format == 'json':

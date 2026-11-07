@@ -7,6 +7,9 @@ def _address(address):
 
 
 def write_text(report, stream):
+    if report.analysis_scope is not None:
+        from analysis_scope.output import write_text as write_scope
+        write_scope(report.analysis_scope,stream)
     calls, observations = defaultdict(list), defaultdict(list)
     for c in report.calls:
         calls[tuple(c.caller)].append(c)

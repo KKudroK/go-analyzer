@@ -195,16 +195,18 @@ class ControlFlowReport:
     completion: dict = field(default_factory=dict)
     issues: list = field(default_factory=list)
     usage: dict = field(default_factory=dict)
+    analysis_scope: object = None
 
     @property
     def complete(self):
         return (bool(self.functions) and not self.issues and not self.unmatched_selectors
                 and not self.unprocessed_functions
                 and all(self.completion.get(k) is True for k in ('source','processing','cfg_closed','call_targets'))
-                and self.completion.get('observations') in ('complete','not_requested'))
+                and self.completion.get('observations') in ('complete','not_requested')
+                and (self.analysis_scope is None or self.analysis_scope.complete))
 
     def to_dict(self):
-        return dict(kind='control_flow', layout_profile=self.profile, detected_go_version=None,
+        result = dict(kind='control_flow', layout_profile=self.profile, detected_go_version=None,
             profile_basis='explicit_user_selection', process=self.process, backend=self.backend,
             scope=dict(graph='entry_reachable_machine_code', execution_history=False,
                        register_access='backend_reported; not_dataflow', observations='recovered_frames_only',
@@ -221,3 +223,6 @@ class ControlFlowReport:
                         unresolved_edges=sum(e.status not in ('resolved','external_resolved')
                                              for f in self.functions for e in f.edges),
                         observations=len(self.observations)))
+
+        if self.analysis_scope is not None:result['analysis_scope']=self.analysis_scope.to_dict()
+        return result
