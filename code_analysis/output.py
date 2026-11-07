@@ -30,3 +30,14 @@ def write_text(report,stream):
                 fact=hex(value['constant']) if value['constant'] is not None else str(value['address']) if value['address'] else 'unknown'
                 print(f"  {value['id']}{at}: {value['kind']}({', '.join(value['dependencies'])}) => {fact}",file=stream)
             for b in df.boundaries:print(f"  boundary 0x{b['pc']:x}: {b['kind']} / {b['reason']}",file=stream)
+
+    if report.interprocedural is not None:
+        calls=report.interprocedural
+        print(f'\nCall analysis revision={calls.revision}, converged={calls.converged}',file=stream)
+        for row in calls.signatures.records.values():
+            if row.status!='unavailable':print(f'  signature {row.identity}: {row.status}, ABI={row.abi}',file=stream)
+        for row in calls.call_context:
+            print(f"  call 0x{row['pc']:x}: roles={row['roles']}, summary={row.get('summary_status','unknown')}, model={row.get('runtime_model','none')}",file=stream)
+        for frame in calls.observations['items']:
+            print(f"  snapshot G={frame['goid']} frame={frame['frame_index']} PC=0x{frame['raw_pc']:x}",file=stream)
+            for value in frame['values']:print(f"    {value['role']}[{value['index']}] {value['storage']} = {value['value']} ({value['status']})",file=stream)

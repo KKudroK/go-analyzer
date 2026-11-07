@@ -17,10 +17,13 @@ class State:
     registers: dict
     cells: dict
     memory: Value
-    def copy(self):return State(dict(self.registers),dict(self.cells),self.memory)
+    may_writes: set = field(default_factory=set)
+    memory_unknown: bool = False
+    def copy(self):return State(dict(self.registers),dict(self.cells),self.memory,set(self.may_writes),self.memory_unknown)
     def to_dict(self):
         return dict(registers={k:v.id for k,v in self.registers.items()},memory=self.memory.id,
-                    cells=[dict(base=k[0],offset=k[1],value=v.id) for k,v in sorted(self.cells.items())])
+                    cells=[dict(base=k[0],offset=k[1],value=v.id) for k,v in sorted(self.cells.items())],
+                    may_writes=[list(k) for k in sorted(self.may_writes)],memory_unknown=self.memory_unknown)
 
 @dataclass
 class DataFlowReport:
@@ -34,10 +37,12 @@ class DataFlowReport:
     boundaries: list = field(default_factory=list)
     pruned_edges: list = field(default_factory=list)
     status: StageStatus = field(default_factory=StageStatus)
+    revision: int = 0
+    observed_states: dict = field(default_factory=dict)
     iterations: int = 0
     block_updates: dict = field(default_factory=dict)
     def to_dict(self):
-        return dict(identity=list(self.identity),session_token=self.session_token,status=self.status.to_dict(),
+        return dict(identity=list(self.identity),session_token=self.session_token,revision=self.revision,observed_states=self.observed_states,status=self.status.to_dict(),
                     semantics='intraprocedural_path_insensitive_may_dependencies',execution_history=False,
                     snapshot_values_used=False,source_variable_names_recovered=False,
                     values=list(self.values.values()),block_inputs=self.block_inputs,block_outputs=self.block_outputs,

@@ -1,0 +1,11 @@
+{
+  "profile": "go1.26.0-linux-amd64",
+  "source": "https://github.com/golang/go/blob/go1.26.0/src/cmd/compile/abi-internal.md",
+  "integer_registers": ["rax", "rbx", "rcx", "rdi", "rsi", "r8", "r9", "r10", "r11"],
+  "float_registers": ["xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14"],
+  "return_pc_size": 8,
+  "funcdata": {"args_pointer_maps": 0, "locals_pointer_maps": 1, "stack_objects": 2, "arg_info": 5, "arg_live": 6},
+  "pcdata": {"stack_map_index": 1, "arg_live_index": 3},
+  "trace_args_max_len": 171,
+  "stack_object_record_size": 16
+}

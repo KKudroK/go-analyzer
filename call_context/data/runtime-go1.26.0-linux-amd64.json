@@ -1,0 +1,43 @@
+{
+  "profile": "go1.26.0-linux-amd64",
+  "source": "https://github.com/golang/go/tree/go1.26.0/src/runtime",
+  "oracle": {
+    "compiler": "go1.26.0",
+    "target": "linux/amd64",
+    "flags": [
+      "-trimpath"
+    ],
+    "fixture": "tests/oracles/call_context/observed.go",
+    "elf_sha256": "b5123c72a51494d2ec0cb6a6c0f2a6e5c6abda14c0b0a19908fc25fe53b2c882"
+  },
+  "models": {
+    "runtime.morestack": {
+      "kind": "morestack_retry",
+      "length": 160,
+      "sha256": [
+        "2ee0fc774e6e2f28fe5eac0ea1a56dd9adcf223cd745b7b6edb4f0d0e1bb1747"
+      ]
+    },
+    "runtime.morestack_noctxt": {
+      "kind": "morestack_retry",
+      "length": 32,
+      "sha256": [
+        "b90e82b80d5bd81c0cc87e4924f36940d640d20ecfa589f52189777805ba441a"
+      ]
+    },
+    "runtime.memclrNoHeapPointers": {
+      "kind": "memclrNoHeapPointers",
+      "length": 768,
+      "sha256": [
+        "f8082a4cc824c2c68ca6c5d8dbbb49d6c12442257ec0151680bde8dc8c097927"
+      ]
+    },
+    "runtime.memmove": {
+      "kind": "memmove",
+      "length": 1792,
+      "sha256": [
+        "f6ab3bdc203687130e6a10c069900dbefaf7497dfb095646ab74595668dd798a"
+      ]
+    }
+  }
+}
