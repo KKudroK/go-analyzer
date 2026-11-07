@@ -32,6 +32,14 @@ class PCIndex:
             self.reports.append(recover_pc_metadata(wrapped,module.address))
         self.cache={}
 
+    @classmethod
+    def from_catalog(cls,catalog):
+        obj=cls.__new__(cls);obj.reports=list(catalog.pc_reports.values());obj.metadata={};obj.cache={}
+        for key,entry in catalog.entries.items():
+            meta=entry.function.get('metadata')
+            if meta and meta.get('entry_offset')==entry.function.get('entry_offset'):obj.metadata[key]=meta
+        return obj
+
     def lookup(self,pc):
         if pc in self.cache:return self.cache[pc]
         matches=[]

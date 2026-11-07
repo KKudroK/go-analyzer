@@ -11,9 +11,9 @@ from .calls import FunctionIndex,InstructionIndex,resolve_calls
 
 
 class CodeSession:
-    def __init__(self,memory,catalog,*,runtime_budget,code_limits=None,graph_limits=None):
+    def __init__(self,memory,catalog,*,runtime_budget,code_limits=None,graph_limits=None,code_budget=None,graph_budget=None):
         self.memory=BudgetMemory(memory,runtime_budget);self.catalog=catalog
-        self.code_budget=CodeBudget(code_limits or CodeLimits());self.graph_budget=GraphBudget(graph_limits or GraphLimits())
+        self.code_budget=code_budget or CodeBudget(code_limits or CodeLimits());self.graph_budget=graph_budget or GraphBudget(graph_limits or GraphLimits())
         self.linear,self.detail=CapstoneDecoder(),DetailDecoder()
         self.function_index=FunctionIndex(catalog.function_reports)
         self.flows={};self.calls=[];self.attempted=set();self.issues=[]
