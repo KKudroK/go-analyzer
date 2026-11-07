@@ -24,7 +24,13 @@ class ScanMemory(BudgetMemory):
 def recover_control_flow(memory, module_addresses=None, *, profile, function_names=None,
                          function_addresses=None, with_goroutines=False, code_limits=None,
                          metadata_limits=None, runtime_limits=None, graph_limits=None,
-                         allgs_address=None):
+                         allgs_address=None, scope_request=None, scope_limits=None):
+    if scope_request is not None:
+        from .scoped import recover_scoped
+        return recover_scoped(memory,module_addresses,profile=profile,scope_request=scope_request,
+            scope_limits=scope_limits,function_names=function_names,function_addresses=function_addresses,
+            with_goroutines=with_goroutines,code_limits=code_limits,metadata_limits=metadata_limits,
+            runtime_limits=runtime_limits,graph_limits=graph_limits,allgs_address=allgs_address)
     check_target(memory, profile)
     if profile.id != 'go1.26.0-linux-amd64':
         raise ValueError('unsupported control flow profile')

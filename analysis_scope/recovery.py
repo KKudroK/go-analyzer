@@ -1,0 +1,29 @@
+"""Prepare metadata and optional observed roots without loading a decoder."""
+from runtime_state import RuntimeBudget,load_profile
+from .models import ScopeRequest,ScopeBudget,ScopeReport
+from .catalog import recover_catalog
+from .buildinfo import recover_build_info
+from .classification import classify_functions
+from .selection import select_seeds
+
+
+def prepare_scope(memory,module_addresses=None,*,profile,request=None,runtime_budget=None,
+                  metadata_limits=None,scope_budget=None,with_goroutines=False,allgs_address=None):
+    if profile.id!='go1.26.0-linux-amd64':raise ValueError('unsupported scope profile')
+    request=request or ScopeRequest();runtime_budget=runtime_budget or RuntimeBudget();scope_budget=scope_budget or ScopeBudget()
+    if allgs_address is not None:
+        if type(allgs_address) is not int or not 0<=allgs_address<1<<64:raise ValueError('invalid allgs address')
+        if not (with_goroutines or request.observed_frames):raise ValueError('allgs address requires Goroutine analysis')
+    catalog=recover_catalog(memory,module_addresses,profile=profile,runtime_budget=runtime_budget,metadata_limits=metadata_limits)
+    bi=recover_build_info(memory,image_evidence=catalog.image_evidence,runtime_budget=runtime_budget,scope_budget=scope_budget)
+    rows=classify_functions(catalog,bi,policy=dict(application_packages=request.application_packages,
+        application_roots=request.application_roots),scope_budget=scope_budget)
+    gs=None
+    if (with_goroutines or request.observed_frames) and not bi.version_conflicts:
+        from goroutine_recovery import recover_goroutines
+        gs=recover_goroutines(memory,[m.address for m in catalog.modules if m.status!='invalid'],profile=profile,
+                             allgs_address=allgs_address,unwind=True,budget=runtime_budget)
+    selection=select_seeds(catalog,rows,request,goroutines=gs,scope_budget=scope_budget)
+    if bi.version_conflicts:selection.issues.append('associated_go_version_conflict')
+    return ScopeReport(profile.id,catalog,bi,rows,selection,request,
+                       dict(runtime=runtime_budget.summary(),scope=scope_budget.summary()),gs)
