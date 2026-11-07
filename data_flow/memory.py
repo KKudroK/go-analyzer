@@ -41,7 +41,7 @@ class MemoryModel:
                         passthrough=None if source is None else source['id'],load_cells=[None if v is None else v.id for v in cells],snapshot_read=False))
     def store(self,state,address,value,width,key,*,pc,evidence):
         # Even strong updates retain a memory epoch dependency for uncertain future aliases.
-        state.memory=self.values.define((key,'epoch'),0,'memory_write',[state.memory,address,value],pc=pc,evidence=evidence)
+        state.memory=self.values.define((key,'epoch'),0,'memory_write',[state.memory,address,value],pc=pc,evidence=evidence,detail=dict(write_width=width))
         base=location(address)
         if base is None:
             state.memory_unknown=True;state.cells.clear();self.boundary(pc,'unknown_store','potential_aliases_invalidated',evidence);return

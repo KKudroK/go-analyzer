@@ -24,6 +24,7 @@ class AnalysisSettings:
     with_goroutines: bool = False
     with_objects: bool = False
     signature_hints_json: str | None = None
+    taint_policy_json: str | None = None
     allgs_address: int | None = None
     allspans_address: int | None = None
     mheap_address: int | None = None
@@ -39,6 +40,12 @@ class AnalysisSettings:
             from call_context.signatures import validate_hints
             if not isinstance(self.signature_hints_json,str) or len(self.signature_hints_json.encode())>1024*1024:raise ValueError('signature file size limit')
             validate_hints(json.loads(self.signature_hints_json))
+        if self.taint_policy_json is not None:
+            import json
+            from taint_analysis.policy import validate_policy
+            if not isinstance(self.taint_policy_json,str) or len(self.taint_policy_json.encode())>1024*1024:raise ValueError('taint policy size limit')
+            policy=json.loads(self.taint_policy_json);validate_policy(policy)
+            object.__setattr__(self,'taint_policy_json',json.dumps(policy,sort_keys=True,separators=(',',':')))
         if type(self.with_objects) is not bool:raise ValueError('invalid object observation flag')
         if self.with_objects:object.__setattr__(self,'with_goroutines',True)
         if type(self.with_goroutines) is not bool or type(self.fallback) is not bool:raise ValueError('invalid session flag')
