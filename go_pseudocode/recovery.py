@@ -11,18 +11,24 @@ from .variables import recover_variables
 from .types import bind_types
 from .structure import structure
 from .runtime_folds import fold_runtime
+from .evidence import EvidenceIndex,connect
 
 
-def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None,taint=None,type_index=None):
+def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None,taint=None,type_index=None,machine=None):
     token,revision=check_revision(irs,final_dataflow,calls,{'scope':'local'})
     if signatures is not None and signatures.session_token!=token:raise ValueError('mixed Go signature session')
     if calls is not None:
         if signatures is not None and signatures is not calls.signatures:raise ValueError('canonical call signatures required')
         signatures=calls.signatures
     signatures=signatures or SignatureIndex(token)
+    if taint is not None and (taint.session_token!=token or taint.revision!=revision):raise ValueError('mixed taint session/revision')
     # Build the existing auditable fallback before spending presentation budgets.
-    machine=recover_pseudocode(irs,final_dataflow,calls,taint,budget=budget)
+    if machine is None:machine=recover_pseudocode(irs,final_dataflow,calls,taint,budget=budget)
+    elif ((machine.session_token,machine.revision)!=(token,revision)
+          or {tuple(f['identity']) for f in machine.functions}!=set(final_dataflow)):
+        raise ValueError('machine presentation input/session/revision mismatch')
     result=GoReport(token,revision,machine=machine);raw={tuple(f['identity']):f for f in machine.functions}
+    evidence=EvidenceIndex(irs,taint,calls,budget)
     for ir in irs:
         df=final_dataflow[ir.identity];f=build_function(ir,df,budget=budget)
         bind_roles(f,df,signatures,[] if calls is None else calls.call_context,budget=budget)
@@ -30,6 +36,8 @@ def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None
         structure(f,budget=budget);fold_runtime(f,calls,budget=budget);render_function(f,budget=budget)
         if f.mode=='machine_fallback':
             f.text='// Go-like fallback: '+f.fallback_reason+'\n'+raw[ir.identity]['text']
+            f.line_map=[]
+        connect(f,ir,df,raw[ir.identity],evidence,budget=budget)
         result.functions.append(f)
     result.status.processing=bool(result.functions) and all(f.status.processing for f in result.functions)
     result.status.coverage=bool(result.functions) and all(f.status.coverage and f.mode=='go_like' for f in result.functions)

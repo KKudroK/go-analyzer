@@ -12,9 +12,16 @@ def write_text(report,stream):
     print(f'Go code analysis — {report.stage} — complete={report.complete}',file=stream)
     print('Static possible dependencies; generated IDs; no execution history or source variable names.',file=stream)
     if report.stage=='pseudocode':
-        print('Pseudocode status: '+str(report.pseudocode.status.to_dict()),file=stream)
-        for row in report.pseudocode.functions:
-            print(f'\n{row["name"]} @ 0x{row["entry_pc"]:x}',file=stream);print(row['text'],file=stream)
+        if report.go_pseudocode is not None:
+            print('Go-like pseudocode; generated names; original source=false; executable source=false.',file=stream)
+            print('Pseudocode status: '+str(report.go_pseudocode.status.to_dict()),file=stream)
+            for row in report.go_pseudocode.functions:
+                print(f'\n{row.name} @ 0x{row.entry_pc:x}',file=stream);print(row.text,file=stream)
+                if row.status.issues:print('// partial: '+', '.join(row.status.issues),file=stream)
+        else:
+            print('Pseudocode status: '+str(report.pseudocode.status.to_dict()),file=stream)
+            for row in report.pseudocode.functions:
+                print(f'\n{row["name"]} @ 0x{row["entry_pc"]:x}',file=stream);print(row['text'],file=stream)
         if report.taint is not None:write_taint(report.taint,stream)
         return
     if report.stage=='taint':write_taint(report.taint,stream);return
