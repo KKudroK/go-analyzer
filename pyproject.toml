@@ -19,6 +19,11 @@ kkudrok-pcheader = "pcheader.__main__:main"
 kkudrok-moduledata = "moduledata.__main__:main"
 kkudrok-runtime-metadata = "runtime_metadata.__main__:main"
 kkudrok-code-recovery = "code_recovery.__main__:main"
+kkudrok-goroutines = "goroutine_recovery.__main__:main"
+kkudrok-heap = "heap_recovery.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*"]
+include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*", "runtime_state*", "goroutine_recovery*", "heap_recovery*"]
+
+[tool.setuptools.package-data]
+runtime_state = ["profiles/*.json"]
