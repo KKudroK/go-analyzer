@@ -138,15 +138,17 @@ def render_regions(function,*,budget):
             row=function.presentation_cfg['edge_copies'][index]
             copies(row['copies'],indent,[dict(source_edge=index)])
         def tree(nodes,indent):
+            incoming=[]
             for node in nodes:
                 budget.take('go_region_steps');kind=node['kind']
                 if kind=='block':block(node['block'],indent)
-                elif kind=='edge':edge(node['source_edge'],indent)
+                elif kind=='edge':
+                    incoming=[dict(source_edge=node['source_edge'])];edge(node['source_edge'],indent)
                 elif kind=='if':
                     emit('if '+condition(node['block'])+' {',indent,origins=[dict(block=node['block'])]);tree(node['then'],indent+1)
-                    emit('} else {',indent);tree(node['otherwise'],indent+1);emit('}',indent)
+                    emit('} else {',indent,origins=[dict(block=node['block'])]);tree(node['otherwise'],indent+1);emit('}',indent)
                 elif kind=='loop':emit('for {',indent,origins=[dict(block=node['header'])]);tree(node['body'],indent+1);emit('}',indent)
-                elif kind in ('break','continue'):emit(kind,indent)
+                elif kind in ('break','continue'):emit(kind,indent,origins=incoming)
         if function.regions.get('kind')=='structured':tree(function.regions['body'],1)
         else:
             logical=function.presentation_cfg['logical_edges'];outgoing=defaultdict(list)
@@ -154,7 +156,7 @@ def render_regions(function,*,budget):
             label_blocks=function.regions.get('blocks',list(byblock));labels=set(label_blocks)
             def transfer(e,indent):
                 edge(e['source_edge'],indent)
-                if e['destination_block'] in labels and e['status']=='resolved':emit(f'goto L_{e["destination_block"]:x}',indent)
+                if e['destination_block'] in labels and e['status']=='resolved':emit(f'goto L_{e["destination_block"]:x}',indent,origins=[dict(source_edge=e['source_edge'])])
                 else:
                     ex.unknown=True;emit('boundaryTransfer() // source edge '+str(e['source_edge']),indent,origins=[dict(source_edge=e['source_edge'])])
             for start in label_blocks:
@@ -162,8 +164,8 @@ def render_regions(function,*,budget):
                 if len(edges)==2:
                     yes=next((e for e in edges if e['kind']=='taken'),None);no=next((e for e in edges if e['kind'] in ('fallthrough','not_taken')),None)
                     if yes is None or no is None:ex.unknown=True;emit('boundaryTransfer()',1);continue
-                    emit('if '+condition(start)+' {',1);transfer(yes,2)
-                    emit('} else {',1);transfer(no,2);emit('}',1)
+                    emit('if '+condition(start)+' {',1,origins=[dict(block=start)]);transfer(yes,2)
+                    emit('} else {',1,origins=[dict(block=start)]);transfer(no,2);emit('}',1)
                 elif len(edges)==1:
                     transfer(edges[0],1)
                 elif edges:ex.unknown=True;emit('boundaryTransfer()',1)

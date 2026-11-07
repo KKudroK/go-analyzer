@@ -25,11 +25,13 @@ class AnalysisSettings:
     with_objects: bool = False
     signature_hints_json: str | None = None
     taint_policy_json: str | None = None
+    pseudocode_style: str = 'machine'
     allgs_address: int | None = None
     allspans_address: int | None = None
     mheap_address: int | None = None
     fallback: bool = False
     def __post_init__(self):
+        if self.pseudocode_style not in ('machine','go'):raise ValueError('invalid pseudocode style')
         if self.module_addresses is not None:
             addresses=tuple(dict.fromkeys(self.module_addresses));object.__setattr__(self,'module_addresses',addresses)
         else:addresses=()

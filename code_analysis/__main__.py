@@ -15,10 +15,11 @@ from .recovery import analyze_code
 from .output import write_text
 
 def main(argv=None):
-    parser=ArgumentParser(description='Go 1.26 amd64 IR, data-flow, calls, taint and machine pseudocode')
+    parser=ArgumentParser(description='Go 1.26 amd64 IR, data-flow, calls, taint and pseudocode')
     parser.add_argument('--core',required=True);parser.add_argument('--manifest',required=True)
     parser.add_argument('--profile',required=True)
     parser.add_argument('--stage',choices=('ir','dataflow','calls','taint','pseudocode'),required=True)
+    parser.add_argument('--pseudocode-style',choices=('machine','go'),help='pseudocode presentation (default: machine)')
     parser.add_argument('--moduledata-address',action='append',type=lambda v:int(v,0))
     parser.add_argument('--function-name',action='append')
     parser.add_argument('--function-address',action='append',type=lambda v:int(v,0))
@@ -38,6 +39,7 @@ def main(argv=None):
     add_scope_arguments(parser)
     try:
         args=parser.parse_args(argv)
+        if args.pseudocode_style is not None and args.stage!='pseudocode':raise ValueError('--pseudocode-style requires --stage pseudocode')
         def limits(cls,prefix=''):
             return cls(**{n:getattr(args,prefix+n) for n in vars(cls()) if hasattr(args,prefix+n)})
         scope=scope_options(args)
@@ -59,7 +61,7 @@ def main(argv=None):
             runtime_limits=limits(RuntimeLimits),metadata_limits=limits(Limits,'metadata_'),code_limits=limits(CodeLimits),
             graph_limits=limits(GraphLimits),advanced_limits=limits(AdvancedLimits),with_goroutines=args.with_goroutines,
             allgs_address=args.allgs_address,allspans_address=args.allspans_address,mheap_address=args.mheap_address,
-            with_objects=args.with_objects,signature_hints_json=hints)
+            with_objects=args.with_objects,signature_hints_json=hints,pseudocode_style=args.pseudocode_style or 'machine')
         profile=load_profile(args.profile)
         with ProcessMemory.open(args.core,args.manifest) as memory:
             report=analyze_code(memory,profile=profile,settings=settings,stage=args.stage)
