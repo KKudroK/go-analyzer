@@ -10,11 +10,13 @@ from instruction_ir.registers import CANONICAL
 from .models import DataFlowReport, State
 from .ssa import Values
 from .memory import MemoryModel
+from .bindings import BindingRecorder
 
 class Solver:
     def __init__(self,ir,budget,summaries=None,observe_pcs=()):
         self.summaries=summaries;self.observe_pcs=set(observe_pcs)
         self.ir=ir;self.budget=budget;self.report=DataFlowReport(ir.identity,ir.session_token)
+        self.bindings=BindingRecorder(self.report,budget)
         self.values=Values(self.report,budget);self.mem=MemoryModel(self.values,budget,self.boundary)
         self.blocks={b['start']:b for b in ir.blocks};self.instructions={i.pc:i for i in ir.instructions}
         self.outputs={};self.inputs={};self.call_rows={};self.return_rows={};self.boundary_keys=set();self.conditions={}
@@ -29,13 +31,15 @@ class Solver:
                                      detail=dict(machine_register=name)) for name,w in CANONICAL.items()}
         memory=self.values.define(('entry','memory'),0,'entry_memory')
         return State(regs,{},memory)
-    def join(self,block,states):
-        regs={n:self.values.phi(('phi',block,n),[s.registers[n] for s in states],pc=block) for n in CANONICAL}
-        memory=self.values.phi(('phi',block,'memory'),[s.memory for s in states],pc=block)
+    def join(self,block,states,owners):
+        def phi(key,values):
+            result=self.values.phi(key,values,pc=block);self.bindings.phi(result,values,owners);return result
+        regs={n:phi(('phi',block,n),[s.registers[n] for s in states]) for n in CANONICAL}
+        memory=phi(('phi',block,'memory'),[s.memory for s in states])
         # A missing byte in any predecessor is unknown. Its may-dependency remains in the epoch.
         common=set(states[0].cells)
         for state in states[1:]:common.intersection_update(state.cells)
-        cells={k:self.values.phi(('phi',block,'cell',k),[s.cells[k] for s in states],pc=block) for k in sorted(common)}
+        cells={k:phi(('phi',block,'cell',k),[s.cells[k] for s in states]) for k in sorted(common)}
         return State(regs,cells,memory,set().union(*(s.may_writes for s in states)),any(s.memory_unknown for s in states))
     def expression(self,expr,state,pc,evidence,cache):
         if expr in cache:return cache[expr]
@@ -97,7 +101,7 @@ class Solver:
                 self.boundary(pc,'missing_instruction','no_ir_for_cfg_instruction');continue
             cache={};evaluate=lambda expr:self.expression(expr,before,pc,ins.evidence,cache)
             for ordinal,effect in enumerate(ins.effects):
-                key=('effect',pc,ordinal);kind=effect.kind
+                key=('effect',pc,ordinal);kind=effect.kind;committed_before=state.copy()
                 if kind in ('set_register','set_flag'):
                     value=evaluate(effect.expr)
                     state.registers[effect.target]=self.values.define(key,effect.width,'definition',[value],
@@ -110,9 +114,10 @@ class Solver:
                     from instruction_ir.models import Expr
                     evaluate(Expr('load',effect.width,(effect.address,)))
                 elif kind in ('barrier','call_resume'):
-                    if kind=='call_resume' and self.summaries is not None and self.summaries.apply(self,state,before,key,pc,ins.evidence):continue
-                    self.havoc(state,before,key,pc,ins.evidence,effect.extra.get('mode') if kind=='call_resume' else None)
-                    self.boundary(pc,kind,effect.extra.get('reason','callee_effects_not_modeled'),ins.evidence)
+                    applied=kind=='call_resume' and self.summaries is not None and self.summaries.apply(self,state,before,key,pc,ins.evidence)
+                    if not applied:
+                        self.havoc(state,before,key,pc,ins.evidence,effect.extra.get('mode') if kind=='call_resume' else None)
+                        self.boundary(pc,kind,effect.extra.get('reason','callee_effects_not_modeled'),ins.evidence)
                 elif kind=='call':
                     self.call_rows[pc]=dict(pc=pc,evidence=ins.evidence,target=evaluate(effect.expr).fact(),
                         incoming_registers={n:v.id for n,v in before.registers.items()},memory=before.memory.id,incoming_state=before.to_dict(),
@@ -127,6 +132,7 @@ class Solver:
                     if kind=='branch':self.conditions[pc]=value.constant
                 elif kind!='nop':
                     self.havoc(state,before,key,pc,ins.evidence);self.boundary(pc,'unknown_ir_effect',kind,ins.evidence)
+                self.bindings.effect(pc,ordinal,effect,before,committed_before,state,cache,ins.evidence)
             if pc in self.call_rows:
                 for name,value in list(state.registers.items()):
                     state.registers[name]=self.values.define(('call_output',pc,name),value.width,'definition',[value],
@@ -156,8 +162,13 @@ class Solver:
                 count=self.report.block_updates.get(block,0)
                 if count>=self.budget.limits.max_block_updates:raise AdvancedLimit('block_updates_limit')
                 self.budget.take('worklist_updates');self.report.iterations+=1;self.report.block_updates[block]=count+1
-                states=([seed] if block==entry else [])+[self.outputs[p] for p in sorted(predecessors[block]) if p in self.outputs]
-                incoming=self.join(block,states);self.inputs[block]=incoming
+                parents=[p for p in sorted(predecessors[block]) if p in self.outputs]
+                states=([seed] if block==entry else [])+[self.outputs[p] for p in parents]
+                owners=([[dict(kind='entry_seed',predecessor=None,edge=None)]] if block==entry else [])
+                for parent in parents:
+                    owners.append([dict(kind='edge',predecessor=parent,edge=dict(e)) for e in successors[parent]
+                        if e['destination_block']==block and (parent,e['instruction'],e['kind'],block) in active])
+                incoming=self.join(block,states,owners);self.inputs[block]=incoming
                 output=self.transfer(block,incoming)
                 changed=self.outputs.get(block)!=output
                 self.outputs[block]=output
@@ -186,6 +197,7 @@ class Solver:
             # Partial iteration values are not a fixed point. Keep dependency evidence only.
             for value in self.report.values.values():
                 value.update(constant=None,address=None,fact_status='invalidated_nonconverged')
+        self.bindings.finish()
         return self.report
 
 def analyze_function(ir,*,incoming=None,summaries=None,budget,observe_pcs=()):

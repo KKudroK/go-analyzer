@@ -27,7 +27,7 @@ kkudrok-control-flow = "control_flow.__main__:main"
 kkudrok-code-analysis = "code_analysis.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*", "runtime_state*", "goroutine_recovery*", "heap_recovery*", "object_context*", "control_flow*", "analysis_scope*", "code_analysis*", "instruction_ir*", "data_flow*", "call_context*", "taint_analysis*", "pseudocode*"]
+include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*", "runtime_state*", "goroutine_recovery*", "heap_recovery*", "object_context*", "control_flow*", "analysis_scope*", "code_analysis*", "instruction_ir*", "data_flow*", "call_context*", "taint_analysis*", "pseudocode*", "go_pseudocode*"]
 
 [tool.setuptools.package-data]
 runtime_state = ["profiles/*.json"]
