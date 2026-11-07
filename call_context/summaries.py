@@ -136,6 +136,7 @@ def summarize(ir,df,abi,budget):
 
 def invalidate(df,reason):
     df.status.convergence=False;df.status.coverage=False;df.status.issues.append(reason)
+    df.bindings_status.convergence=False;df.bindings_status.issues.append(reason)
     for v in df.values.values():v.update(constant=None,address=None,fact_status='invalidated_summary_nonconverged')
     # Dependency graph survives; provisional register/memory facts do not.
     df.observed_states.clear();df.pruned_edges.clear()

@@ -1,0 +1,33 @@
+"""Additive API over the canonical final machine analysis; no new memory reads."""
+from call_context.models import SignatureIndex
+from taint_analysis.solve import check_revision
+from pseudocode import recover_pseudocode
+from .models import GoReport
+from .build import build_function
+from .signatures import bind_roles
+from .rewrite import simplify
+from .render import render_function
+
+
+def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None,taint=None):
+    token,revision=check_revision(irs,final_dataflow,calls,{'scope':'local'})
+    if signatures is not None and signatures.session_token!=token:raise ValueError('mixed Go signature session')
+    if calls is not None:
+        if signatures is not None and signatures is not calls.signatures:raise ValueError('canonical call signatures required')
+        signatures=calls.signatures
+    signatures=signatures or SignatureIndex(token)
+    # Build the existing auditable fallback before spending presentation budgets.
+    machine=recover_pseudocode(irs,final_dataflow,calls,taint,budget=budget)
+    result=GoReport(token,revision,machine=machine);raw={tuple(f['identity']):f for f in machine.functions}
+    for ir in irs:
+        df=final_dataflow[ir.identity];f=build_function(ir,df,budget=budget)
+        bind_roles(f,df,signatures,[] if calls is None else calls.call_context,budget=budget)
+        simplify(f,budget=budget);render_function(f,budget=budget)
+        if f.mode=='machine_fallback':
+            f.text='// Go-like fallback: '+f.fallback_reason+'\n'+raw[ir.identity]['text']
+        result.functions.append(f)
+    result.status.processing=bool(result.functions) and all(f.status.processing for f in result.functions)
+    result.status.coverage=bool(result.functions) and all(f.status.coverage and f.mode=='go_like' for f in result.functions)
+    result.status.convergence=all(f.status.convergence is True for f in result.functions)
+    result.status.issues=list(dict.fromkeys(issue for f in result.functions for issue in f.status.issues))
+    return result

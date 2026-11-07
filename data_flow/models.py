@@ -39,10 +39,14 @@ class DataFlowReport:
     status: StageStatus = field(default_factory=StageStatus)
     revision: int = 0
     observed_states: dict = field(default_factory=dict)
+    effect_bindings: dict = field(default_factory=dict)
+    phi_inputs: dict = field(default_factory=dict)
+    bindings_status: StageStatus = field(default_factory=StageStatus)
     iterations: int = 0
     block_updates: dict = field(default_factory=dict)
     def to_dict(self):
         return dict(identity=list(self.identity),session_token=self.session_token,revision=self.revision,observed_states=self.observed_states,status=self.status.to_dict(),
+                    effect_bindings=list(self.effect_bindings.values()),phi_inputs=self.phi_inputs,bindings_status=self.bindings_status.to_dict(),
                     semantics='intraprocedural_path_insensitive_may_dependencies',execution_history=False,
                     snapshot_values_used=False,source_variable_names_recovered=False,
                     values=list(self.values.values()),block_inputs=self.block_inputs,block_outputs=self.block_outputs,

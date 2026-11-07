@@ -26,6 +26,11 @@ class AdvancedLimits:
     max_taint_call_depth: int = 32
     max_witness_nodes: int = 100000
     max_pseudocode_nodes: int = 1000000
+    max_effect_bindings: int = 1000000
+    max_go_nodes: int = 1000000
+    max_go_rewrite_steps: int = 2000000
+    max_go_region_steps: int = 1000000
+    max_go_expression_depth: int = 64
     def __post_init__(self):
         for name,f in self.__dataclass_fields__.items():
             v=getattr(self,name)
