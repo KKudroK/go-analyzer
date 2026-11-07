@@ -22,6 +22,8 @@ class AnalysisSettings:
     advanced_limits: AdvancedLimits = field(default_factory=AdvancedLimits)
     object_limits: object = None
     with_goroutines: bool = False
+    with_objects: bool = False
+    signature_hints_json: str | None = None
     allgs_address: int | None = None
     allspans_address: int | None = None
     mheap_address: int | None = None
@@ -32,6 +34,13 @@ class AnalysisSettings:
         else:addresses=()
         for a in addresses+tuple(v for v in (self.allgs_address,self.allspans_address,self.mheap_address) if v is not None):
             if type(a) is not int or not 0<=a<1<<64:raise ValueError('address outside 64-bit range')
+        if self.signature_hints_json is not None:
+            import json
+            from call_context.signatures import validate_hints
+            if not isinstance(self.signature_hints_json,str) or len(self.signature_hints_json.encode())>1024*1024:raise ValueError('signature file size limit')
+            validate_hints(json.loads(self.signature_hints_json))
+        if type(self.with_objects) is not bool:raise ValueError('invalid object observation flag')
+        if self.with_objects:object.__setattr__(self,'with_goroutines',True)
         if type(self.with_goroutines) is not bool or type(self.fallback) is not bool:raise ValueError('invalid session flag')
 
 class AnalysisSession:

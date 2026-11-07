@@ -61,6 +61,17 @@ def decode_interface(memory, view, *, types, allocations, profile, budget, work,
             fail(record, 'null_indirect_interface_data', 'invalid')
         child(record, '<dynamic>', target_address, dynamic, source_address=data_address,
               relationship='interface_value', basis='interface_dynamic_type', work=work)
+        if t['details']['methods']:
+            record.value['methods']=[]
+            for method in t['details']['methods']:
+                work.take('members')
+                index=len(record.value['methods']);target=types.target(t,'method:'+str(index))
+                slot=first+fields['fun']['offset']+index*8
+                code=int.from_bytes(read(slot,8),'little');mapping=memory.find_mapping(code)
+                ok=bool(code and mapping is not None and mapping.executable and target and target['kind']=='func')
+                record.value['methods'].append(dict(index=index,name=method.get('name'),code_address=code,
+                    type_address=target['address'] if target else None,slot_address=slot,
+                    status='valid' if ok else 'partial',reason=None if ok else 'method_code_or_type_unresolved'))
     except DecodeStop:
         pass
     except (BudgetExceeded, ObjectLimit) as exc:

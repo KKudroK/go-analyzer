@@ -12,6 +12,7 @@ def fold(op,width,values,*,value=None,name=None,arg_widths=()):
     if any(v is None for v in values):return None
     a=values[0] if values else 0;b=values[1] if len(values)>1 else 0
     if op=='const':r=value
+    elif op=='assemble_le':r=sum(v<<(8*i) for i,v in enumerate(values))
     elif op=='add':r=a+b
     elif op=='sub':r=a-b
     elif op=='and':r=a&b

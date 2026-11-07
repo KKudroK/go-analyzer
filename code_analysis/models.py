@@ -11,6 +11,14 @@ class AdvancedLimits:
     max_def_use_edges: int = 2000000
     max_worklist_updates: int = 1000000
     max_block_updates: int = 64
+    max_signature_bindings: int = 10000
+    max_signature_nodes: int = 100000
+    max_abi_components: int = 100000
+    max_metadata_records: int = 100000
+    max_funcdata_bytes: int = 16 * 1024 * 1024
+    max_call_observations: int = 100000
+    max_summary_nodes: int = 100000
+    max_model_bytes: int = 65536
     max_summary_rounds: int = 32
     max_taint_labels: int = 256
     max_taint_facts: int = 1000000
@@ -65,8 +73,10 @@ class AdvancedReport:
     functions: list
     evidence: dict
     usage: dict
+    interprocedural: object = None
     @property
     def complete(self):
+        if self.interprocedural is not None and (not self.interprocedural.converged or self.interprocedural.issues or self.interprocedural.observations['status'] not in ('complete','not_requested')):return False
         source=self.source['completion']
         return (bool(self.functions) and not self.source['issues'] and not self.source['unmatched_selectors']
             and not self.source['unprocessed_functions']
@@ -78,10 +88,12 @@ class AdvancedReport:
             layout_profile=self.profile,profile_basis='explicit_user_selection',stage=self.stage,process=self.process,
             complete=self.complete,
             scope=dict(execution_history=False,source_reconstruction=False,snapshot_values_used=False,
-                dependencies='intraprocedural_path_insensitive',call_effects='conservative_unknown',
-                abi_argument_roles='not_implemented',taint='not_implemented',pseudocode='not_implemented'),
+                dependencies='interprocedural_path_insensitive' if self.interprocedural else 'intraprocedural_path_insensitive',
+                call_effects='bounded_summaries_with_unknown_boundaries' if self.interprocedural else 'conservative_unknown',
+                abi_argument_roles='evidence_bound_layouts' if self.interprocedural else 'not_implemented',taint='not_implemented',pseudocode='not_implemented'),
             source=self.source,functions=[dict(ir=row['ir'].to_dict(),
                 dataflow=None if row['dataflow'] is None else row['dataflow'].to_dict()) for row in self.functions],
+            interprocedural=None if self.interprocedural is None else self.interprocedural.to_dict(),
             evidence=self.evidence,usage=self.usage,
             counts=dict(functions=len(self.functions),instructions=sum(len(r['ir'].instructions) for r in self.functions),
                 supported_instructions=sum(i.supported for r in self.functions for i in r['ir'].instructions),

@@ -12,7 +12,8 @@ from .ssa import Values
 from .memory import MemoryModel
 
 class Solver:
-    def __init__(self,ir,budget):
+    def __init__(self,ir,budget,summaries=None,observe_pcs=()):
+        self.summaries=summaries;self.observe_pcs=set(observe_pcs)
         self.ir=ir;self.budget=budget;self.report=DataFlowReport(ir.identity,ir.session_token)
         self.values=Values(self.report,budget);self.mem=MemoryModel(self.values,budget,self.boundary)
         self.blocks={b['start']:b for b in ir.blocks};self.instructions={i.pc:i for i in ir.instructions}
@@ -24,7 +25,7 @@ class Solver:
             self.report.boundaries.append(dict(pc=pc,kind=kind,reason=reason,evidence=evidence));self.boundary_keys.add(key)
         self.coverage=False
     def seed(self):
-        regs={name:self.values.define(('entry',name),w,'entry',address=('entry_sp',0) if name=='rsp' else None,
+        regs={name:self.values.define(('entry',name),w,'entry',address=('entry_sp',0) if name=='rsp' else ('input_register:'+name,0) if self.summaries is not None and w==64 else None,
                                      detail=dict(machine_register=name)) for name,w in CANONICAL.items()}
         memory=self.values.define(('entry','memory'),0,'entry_memory')
         return State(regs,{},memory)
@@ -35,7 +36,7 @@ class Solver:
         common=set(states[0].cells)
         for state in states[1:]:common.intersection_update(state.cells)
         cells={k:self.values.phi(('phi',block,'cell',k),[s.cells[k] for s in states],pc=block) for k in sorted(common)}
-        return State(regs,cells,memory)
+        return State(regs,cells,memory,set().union(*(s.may_writes for s in states)),any(s.memory_unknown for s in states))
     def expression(self,expr,state,pc,evidence,cache):
         if expr in cache:return cache[expr]
         key=('expr',pc,expr)
@@ -77,11 +78,12 @@ class Solver:
             else:state.registers[name]=self.values.define((key,'clobber',name),width,'clobber',[effect],
                 constant=0 if mode=='go_internal' and name=='xmm15' else None,pc=pc,evidence=evidence)
         state.memory=self.values.define((key,'memory'),0,'unknown_memory',[effect],pc=pc,evidence=evidence)
-        state.cells.clear()
+        state.cells.clear();state.memory_unknown=True
     def transfer(self,block,state):
         state=state.copy()
         for pc in self.blocks[block]['instructions']:
             before=state.copy();ins=self.instructions.get(pc)
+            if pc in self.observe_pcs:self.report.observed_states[pc]=before.to_dict()
             if ins is None:
                 self.havoc(state,before,('missing',pc),pc,None);self.processing=False
                 self.boundary(pc,'missing_instruction','no_ir_for_cfg_instruction');continue
@@ -100,6 +102,7 @@ class Solver:
                     from instruction_ir.models import Expr
                     evaluate(Expr('load',effect.width,(effect.address,)))
                 elif kind in ('barrier','call_resume'):
+                    if kind=='call_resume' and self.summaries is not None and self.summaries.apply(self,state,before,key,pc,ins.evidence):continue
                     self.havoc(state,before,key,pc,ins.evidence,effect.extra.get('mode') if kind=='call_resume' else None)
                     self.boundary(pc,kind,effect.extra.get('reason','callee_effects_not_modeled'),ins.evidence)
                 elif kind=='call':
@@ -110,7 +113,7 @@ class Solver:
                 elif kind=='return':
                     self.return_rows[pc]=dict(pc=pc,evidence=ins.evidence,raw_register_candidates={n:v.id for n,v in before.registers.items()},
                         return_address=evaluate(effect.expr).fact(),caller_sp=evaluate(effect.extra['caller_sp']).fact(),
-                        roles='unknown',execution='possible_return')
+                        roles='unknown',execution='possible_return',state=before.to_dict())
                 elif kind in ('branch','jump'):
                     value=evaluate(effect.expr)
                     if kind=='branch':self.conditions[pc]=value.constant
@@ -128,6 +131,8 @@ class Solver:
             a,b=e['source_block'],e['destination_block']
             if a not in self.blocks:continue
             if b in self.blocks and e['status']=='resolved':successors[a].append(e)
+            elif e['status']=='external_resolved':
+                self.processing=False;self.boundary(e['instruction'],'external_transfer','tail_call_return_effects_unmodeled')
             elif e['status'] not in ('resolved','external_resolved') or b is not None:
                 self.processing=False;self.boundary(e['instruction'],'cfg_boundary',e.get('reason') or e['status'])
         try:
@@ -169,7 +174,12 @@ class Solver:
                 value.update(constant=None,address=None,fact_status='invalidated_nonconverged')
         return self.report
 
-def analyze_function(ir,*,incoming=None,summaries=None,budget):
-    if incoming is not None or summaries is not None:
-        raise ValueError('incoming bindings and call summaries are not implemented in phase 1')
-    return Solver(ir,budget).solve()
+def analyze_function(ir,*,incoming=None,summaries=None,budget,observe_pcs=()):
+    if incoming is not None:raise ValueError('incoming bindings require a supported explicit contract')
+    if summaries is not None:
+        from call_context.effects import CallEffects
+        if not isinstance(summaries,CallEffects):raise ValueError('typed CallEffects contract required')
+        if summaries.session_token!=ir.session_token or summaries.caller!=ir.identity:raise ValueError('call effects session/identity mismatch')
+    result=Solver(ir,budget,summaries,observe_pcs).solve()
+    result.revision=0 if summaries is None else summaries.revision
+    return result

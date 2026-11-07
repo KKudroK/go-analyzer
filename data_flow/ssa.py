@@ -15,8 +15,9 @@ class Values:
             name=dep.id if isinstance(dep,Value) else dep
             if name not in deps:
                 self.budget.take('def_use_edges');deps.add(name)
-        row.update(dependencies=sorted(deps),constant=constant,
+        row.update(dependencies=sorted(deps),operands=[d.id if isinstance(d,Value) else d for d in dependencies],constant=constant,
                    address=None if address is None else dict(base=address[0],offset=address[1]))
+        if detail is not None:row["detail"]=detail
         return Value(ident,width,constant,address)
     def phi(self,key,values,*,pc=None):
         first=values[0]
