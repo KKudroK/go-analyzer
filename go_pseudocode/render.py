@@ -19,6 +19,7 @@ def convert(value,target):
         bits=int(text)&((1<<width)-1)
         if target.startswith('int') and bits&(1<<(width-1)):bits-=1<<width
         return str(bits)
+    if source.startswith('*'):return 'machinePointerBits_'+target+'('+text+')'
     if source=='bool':
         # Go does not cast bool to integer. This expression defines the exact
         # machine 0/1 conversion instead of relying on an implicit convention.
@@ -51,7 +52,9 @@ class Expressions:
         self.active.add(ident)
         try:a=[self.expr(v,depth+1) for v in e['args']]
         finally:self.active.remove(ident)
-        def cast(x,t):return convert(x,t)
+        def cast(x,t):
+            if x[1].startswith('*') or t.startswith('word'):self.unknown=True
+            return convert(x,t)
         def par(s):return '('+s+')'
         if op=='alias':return a[0]
         if w not in (1,8,16,32,64):
@@ -95,6 +98,9 @@ class Expressions:
 
 
 def render_function(function,*,budget):
+    if function.variables_complete and function.mode!='machine_fallback':
+        from .region_render import render_regions
+        return render_regions(function,budget=budget)
     lines=[];mapping=[]
     def emit(text,node=None,origins=None):
         budget.take('go_nodes');lines.append(text);mapping.append(dict(line=len(lines),node=None if node is None else node.id,

@@ -36,6 +36,13 @@ class GoFunction:
     expressions: dict = field(default_factory=dict)
     live_values: list = field(default_factory=list)
     uses: dict = field(default_factory=dict)
+    value_variables: dict = field(default_factory=dict)
+    variables_complete: bool = False
+    stack_slots: list = field(default_factory=list)
+    type_facts: dict = field(default_factory=dict)
+    typed_groups: list = field(default_factory=list)
+    regions: dict = field(default_factory=dict)
+    runtime_folds: list = field(default_factory=list)
     text: str = ''
     line_map: list = field(default_factory=list)
     def fallback(self,reason):

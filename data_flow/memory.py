@@ -52,4 +52,4 @@ class MemoryModel:
             if target not in self.allocated:self.budget.take('memory_cells');self.allocated.add(target)
             state.cells[target]=self.values.define((key,'byte',i),8,'memory_byte',[value],
                 constant=None if value.constant is None else (value.constant>>(8*i))&255,
-                pc=pc,evidence=evidence,detail=dict(source_bit=i*8))
+                pc=pc,evidence=evidence,detail=dict(source_bit=i*8,store_memory=state.memory.id))

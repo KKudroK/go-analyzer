@@ -43,7 +43,7 @@ def build_function(ir,df,*,budget):
                     budget.take('go_nodes');kind=b['kind'];children=[v for v in (b['expression'],b['address']) if v is not None]
                     effects=[] if kind in ('set_register','set_flag','nop') else [kind]
                     result.nodes.append(GoNode(kind,f'op_{pc:x}_{b["ordinal"]}',b['width'],children=children,
-                        origins=[dict(pc=pc,ordinal=b['ordinal'],evidence=ins.evidence)],effects=effects,data=dict(deepcopy(b),block=block['start'])))
+                        origins=[dict(pc=pc,ordinal=b['ordinal'],evidence=ins.evidence)],effects=effects,data=dict(deepcopy(b),block=block['start'],mnemonic=ins.mnemonic)))
                 if not bindings:
                     budget.take('go_nodes');result.nodes.append(GoNode('nop',f'op_{pc:x}_nop',origins=[dict(pc=pc,ordinal=-1,evidence=ins.evidence)],data=dict(pc=pc,block=block['start'])))
         result.status.processing=True;result.status.coverage=ir.status.coverage and df.status.coverage

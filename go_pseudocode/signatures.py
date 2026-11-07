@@ -63,7 +63,7 @@ def bind_roles(function,df,signatures,call_context,*,budget):
                 if own:node.data['results']=locate(rec.layout.results,row['state'],df.values,entry=True,budget=budget)
             elif node.kind=='call' and pc in calls:
                 row=calls[pc];context=contexts.get(pc,{});key=tuple(context.get('summary_identity') or ())
-                sig=signatures.records.get(key);node.data.update(signature_status='unavailable',arguments=[],results=[],raw_state=deepcopy(row['incoming_state']))
+                sig=signatures.records.get(key);node.data.update(signature_status='unavailable',arguments=[],results=[],raw_state=deepcopy(row['incoming_state']),outgoing_state=deepcopy(row.get('outgoing_state',{})))
                 if context and context.get('revision')!=df.revision:raise ValueError('stale call context')
                 # The summary owner was resolved at an exact entry by the call solver.
                 # Interior/indirect targets and same-address observations do not suffice.

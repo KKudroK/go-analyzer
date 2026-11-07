@@ -1,0 +1,176 @@
+"""Render generated variables, edge copies and structured/labelled regions."""
+from collections import defaultdict
+from code_analysis.models import AdvancedLimit
+from .protocol import return_protocol
+
+
+def render_regions(function,*,budget):
+    from .render import Expressions,convert,type_name
+    lines=[];maps=[];byblock=defaultdict(list);ex=Expressions(function,budget);temps={};sig=function.signature
+    def bits(width):return 'uint8' if width==1 else 'uint'+str(width) if width in (8,16,32,64) else 'word'+str(width)
+    def declared(t):
+        if t['kind']=='ptr':return '*type_'+hex(t.get('target_type') or 0)[2:]
+        if t['kind']=='string':return 'string'
+        if t['kind']=='slice':return '[]type_'+hex(t.get('target_type') or 0)[2:]
+        return type_name(t)
+    def emit(text,indent=0,node=None,origins=None):
+        budget.take('go_nodes');lines.append('    '*indent+text)
+        maps.append(dict(line=len(lines),node=None if node is None else node.id,origins=origins if origins is not None else [] if node is None else list(node.origins)))
+    def expression(v):return ex.expr(v)
+    def adapt(value,target):
+        if target.startswith('*') and value[1]!=target:
+            if value[1]=='constant' and int(value[0])==0:return 'nil'
+            ex.unknown=True;return 'machinePointerCast['+target[1:]+']('+value[0]+')'
+        if value[1].startswith('*') and value[1]!=target:ex.unknown=True
+        return convert(value,target)
+    def vartype(ident):
+        fact=function.type_facts.get(ident,{})
+        if fact.get('kind')=='ptr' and fact.get('offset')==0 and fact.get('component')=='scalar':return declared(fact['type'])
+        return bits(function.values[ident]['width'])
+    def boundary(reason):ex.unknown=True;return reason
+    try:
+        for row in sig.get('arguments',[]):
+            if row['type']['kind']=='ptr' and len(row['components'])==1:
+                ex.args[row['components'][0]['value']]=(row['name'],declared(row['type']))
+        for group in function.typed_groups:
+            for c in group['components']:
+                member=c['component'];name=group['name']
+                if member in ('len','cap'):ex.args[c['value']]=('uint64('+member+'('+name+'))','uint64')
+                elif member=='data':ex.args[c['value']]=(group['kind']+'Data('+name+')','uint64');ex.unknown=True
+        for ident,name in function.value_variables.items():ex.refs[ident]=(name,vartype(ident))
+        protocol={n.id:return_protocol(function,n) for n in function.nodes if n.kind=='return'}
+        protocol_ids={v for v in protocol.values() if v is not None}
+        for n in function.nodes:
+            byblock[n.data['block']].append(n)
+            if n.kind=='load' and n.data['value'] not in protocol_ids:
+                name='tmp'+str(len(temps));temps[n.data['value']]=name;ex.refs[n.data['value']]=(name,bits(n.width))
+        for n in function.nodes:
+            if n.kind=='call':
+                for reg,v in n.data.get('outgoing_state',{}).get('registers',{}).items():
+                    ex.refs[v]=(f'afterCall_{n.data["pc"]:x}.{reg}',bits(function.values[v]['width']))
+        typed=sig.get('complete',False)
+        if typed and any(r['storage']!='registers' or r['type']['kind'] in ('float32','float64','bool','interface','struct','array') for r in sig['arguments']+sig['results']):
+            function.fallback('unsupported_signature_presentation');return function.text,function.line_map
+        args=', '.join(r['name']+' '+declared(r['type']) for r in sig['arguments']) if typed else '/* machine inputs; signature unavailable */'
+        returns=[declared(r['type']) for r in sig['results']] if typed else []
+        suffix=(' '+returns[0] if len(returns)==1 else ' ('+', '.join(returns)+')') if returns else ''
+        emit('// '+function.name.replace('\n',' ').replace('\r',' '));emit('// signature: '+sig['status']+'; generated names; Go-like pseudocode')
+        emit('func '+sig['display_symbol']+'('+args+')'+suffix+' {')
+        for ident,name in function.value_variables.items():emit('var '+name+' '+vartype(ident),1)
+        for ident,name in temps.items():emit('var '+name+' '+vartype(ident),1)
+        def copies(rows,indent,origin):
+            if not rows:return
+            # One Go parallel assignment evaluates every RHS before any commit;
+            # the explicit temporary schedule is retained in presentation_cfg.
+            lhs=[];rhs=[]
+            for c in rows:
+                budget.take('go_rewrite_steps');lhs.append(c['target'])
+                ident=function.variables[c['target']]['definitions'][0]['value'];rhs.append(adapt(expression(c['source']),vartype(ident)))
+            emit(', '.join(lhs)+' = '+', '.join(rhs),indent,origins=origin)
+        copies(function.presentation_cfg['entry_copies'],1,[dict(kind='entry_seed')])
+        folds={node_id:record for record in function.runtime_folds if record['kind'] in ('frame_setup','frame_restore') for node_id in record['nodes']}
+        displayed_folds=set()
+        def block(start,indent):
+            for node in byblock[start]:
+                budget.take('go_rewrite_steps');data=node.data
+                if node.id in folds:
+                    record=folds[node.id];key=record['kind']
+                    if key not in displayed_folds:
+                        displayed_folds.add(key);outputs=[]
+                        for grouped in function.nodes:
+                            if grouped.id not in record['nodes']:continue
+                            ident=grouped.data.get('materialize')
+                            if ident:outputs.append(function.value_variables[ident])
+                            if grouped.kind=='load' and grouped.data['value'] in temps:outputs.append(temps[grouped.data['value']])
+                        primitive='machineFrameSetup' if key=='frame_setup' else 'machineFrameRestore'
+                        ex.unknown=True;emit((', '.join(outputs)+' = ' if outputs else '')+primitive+'()',indent,origins=record['origins'])
+                        for name in outputs:emit('_ = '+name,indent)
+                    continue
+                if node.kind in ('branch','jump'):continue
+                if node.kind=='load':
+                    ident=data['value']
+                    if ident in protocol_ids:continue
+                    access=data.get('typed_access')
+                    if access:
+                        field=access['base_name']+'.'+access['field']
+                        if access['field_kind'] in ('uint8','uint16','uint32','uint64','int8','int16','int32','int64','int','uint','uintptr'):
+                            value=adapt((field,access['field_kind']),bits(node.width))
+                        else:ex.unknown=True;value='machineFieldBits'+str(node.width)+'('+field+')'
+                    else:value='load'+str(node.width)+'('+expression(node.children[0])[0]+')'
+                    emit(temps[ident]+' = '+value,indent,node)
+                    emit('_ = '+temps[ident],indent)
+                elif node.kind in ('set_register','set_flag'):
+                    ident=data.get('materialize')
+                    if ident:emit(function.value_variables[ident]+' = '+adapt(expression(data['expression']),vartype(ident)),indent,node)
+                elif node.kind in ('nop','read_memory'):continue
+                elif node.kind=='write_memory':
+                    access=data.get('typed_access');value=expression(data['expression'])
+                    if access:
+                        if access['field_kind'] in ('uint8','uint16','uint32','uint64','int8','int16','int32','int64','int','uint','uintptr'):text=access['base_name']+'.'+access['field']+' = '+adapt(value,access['field_kind'])
+                        else:ex.unknown=True;text='machineStoreFieldBits'+str(node.width)+'('+access['base_name']+', '+repr(access['field'])+', '+value[0]+')'
+                    else:text='store'+str(node.width)+'('+expression(data['address'])[0]+', '+adapt(value,bits(node.width))+')'
+                    if data.get('stack_variable'):text+=' // '+data['stack_variable']
+                    emit(text,indent,node)
+                elif node.kind=='call':
+                    ex.unknown=True;target=expression(data['expression'])[0]
+                    primitive='runtimeStackGrowth' if data.get('runtime_fold')=='morestack_retry' else 'machineCall'
+                    emit(f'afterCall_{data["pc"]:x} := '+primitive+'('+target+', machineState('+str(data['pc'])+'))',indent,node)
+                elif node.kind=='call_resume':
+                    function.transformations.append(dict(rule='call_effects_in_state_result',source_origins=node.origins,target_nodes=[f'afterCall_{data["pc"]:x}'],preconditions=['same_call_pc']))
+                elif node.kind=='barrier':ex.unknown=True;emit('opaqueEffects()',indent,node)
+                elif node.kind=='return':
+                    normal=typed and protocol[node.id] is not None;terms=[]
+                    if normal:
+                        for row in data['results']:
+                            if len(row['components'])!=1:raise ValueError('aggregate_return_presentation')
+                            terms.append(adapt(expression(row['components'][0]['value']),declared(row['type'])))
+                        emit('return'+(' '+', '.join(terms) if terms else ''),indent,node)
+                        function.transformations.append(dict(rule='return_protocol',source_origins=node.origins,target_nodes=[node.id],preconditions=['unchanged_return_pc_slot','restored_entry_sp'],retained_effects=['return_address_read','control_transfer','caller_sp_update']))
+                    else:
+                        ex.unknown=True;raw=', '.join(k+': '+expression(v)[0] for k,v in data.get('raw_outputs',{}).items())
+                        emit('machineReturn('+expression(data['return_pc'])[0]+', '+expression(data['caller_sp'])[0]+', {'+raw+'})',indent,node)
+                else:ex.unknown=True;emit('unknownEffect('+repr(node.kind)+')',indent,node)
+        def condition(start):
+            ns=[n for n in byblock[start] if n.kind=='branch']
+            if len(ns)!=1:ex.unknown=True;return f'machineCondition({start})'
+            value,t=expression(ns[0].data['expression']);return value if t=='bool' else '('+value+') != 0'
+        def edge(index,indent):
+            row=function.presentation_cfg['edge_copies'][index]
+            copies(row['copies'],indent,[dict(source_edge=index)])
+        def tree(nodes,indent):
+            for node in nodes:
+                budget.take('go_region_steps');kind=node['kind']
+                if kind=='block':block(node['block'],indent)
+                elif kind=='edge':edge(node['source_edge'],indent)
+                elif kind=='if':
+                    emit('if '+condition(node['block'])+' {',indent,origins=[dict(block=node['block'])]);tree(node['then'],indent+1)
+                    emit('} else {',indent);tree(node['otherwise'],indent+1);emit('}',indent)
+                elif kind=='loop':emit('for {',indent,origins=[dict(block=node['header'])]);tree(node['body'],indent+1);emit('}',indent)
+                elif kind in ('break','continue'):emit(kind,indent)
+        if function.regions.get('kind')=='structured':tree(function.regions['body'],1)
+        else:
+            logical=function.presentation_cfg['logical_edges'];outgoing=defaultdict(list)
+            for e in logical:outgoing[e['source_block']].append(e)
+            label_blocks=function.regions.get('blocks',list(byblock));labels=set(label_blocks)
+            def transfer(e,indent):
+                edge(e['source_edge'],indent)
+                if e['destination_block'] in labels and e['status']=='resolved':emit(f'goto L_{e["destination_block"]:x}',indent)
+                else:
+                    ex.unknown=True;emit('boundaryTransfer() // source edge '+str(e['source_edge']),indent,origins=[dict(source_edge=e['source_edge'])])
+            for start in label_blocks:
+                emit(f'L_{start:x}:',1);block(start,1);edges=outgoing[start]
+                if len(edges)==2:
+                    yes=next((e for e in edges if e['kind']=='taken'),None);no=next((e for e in edges if e['kind'] in ('fallthrough','not_taken')),None)
+                    if yes is None or no is None:ex.unknown=True;emit('boundaryTransfer()',1);continue
+                    emit('if '+condition(start)+' {',1);transfer(yes,2)
+                    emit('} else {',1);transfer(no,2);emit('}',1)
+                elif len(edges)==1:
+                    transfer(edges[0],1)
+                elif edges:ex.unknown=True;emit('boundaryTransfer()',1)
+                elif not any(n.kind=='return' for n in byblock[start]):ex.unknown=True;emit('boundaryTransfer()',1)
+        import re
+        emit('}');function.text=re.sub(r'(?<![A-Za-z0-9_])\(([A-Za-z_][A-Za-z_0-9]*|[0-9]+)\)',r'\1','\n'.join(lines));function.line_map=maps
+        if ex.unknown:function.status.coverage=False;function.status.issues.append('machine_expression_intrinsics_retained')
+    except (AdvancedLimit,RecursionError,ValueError) as exc:
+        function.fallback(str(exc));function.text='\n'.join(lines)+'\n// incomplete: '+str(exc);function.line_map=maps
+    return function.text,function.line_map
