@@ -1,0 +1,45 @@
+"""Machine-level facts. IDs denote definitions, never source variable names."""
+from dataclasses import dataclass, field
+from code_analysis.models import StageStatus
+
+@dataclass(frozen=True)
+class Value:
+    id: str
+    width: int
+    constant: int | None = None
+    address: tuple | None = None
+    def fact(self):
+        return dict(value=self.id, constant=self.constant,
+                    address=None if self.address is None else dict(base=self.address[0],offset=self.address[1]))
+
+@dataclass
+class State:
+    registers: dict
+    cells: dict
+    memory: Value
+    def copy(self):return State(dict(self.registers),dict(self.cells),self.memory)
+    def to_dict(self):
+        return dict(registers={k:v.id for k,v in self.registers.items()},memory=self.memory.id,
+                    cells=[dict(base=k[0],offset=k[1],value=v.id) for k,v in sorted(self.cells.items())])
+
+@dataclass
+class DataFlowReport:
+    identity: tuple
+    session_token: str
+    values: dict = field(default_factory=dict)
+    block_inputs: dict = field(default_factory=dict)
+    block_outputs: dict = field(default_factory=dict)
+    calls: list = field(default_factory=list)
+    returns: list = field(default_factory=list)
+    boundaries: list = field(default_factory=list)
+    pruned_edges: list = field(default_factory=list)
+    status: StageStatus = field(default_factory=StageStatus)
+    iterations: int = 0
+    block_updates: dict = field(default_factory=dict)
+    def to_dict(self):
+        return dict(identity=list(self.identity),session_token=self.session_token,status=self.status.to_dict(),
+                    semantics='intraprocedural_path_insensitive_may_dependencies',execution_history=False,
+                    snapshot_values_used=False,source_variable_names_recovered=False,
+                    values=list(self.values.values()),block_inputs=self.block_inputs,block_outputs=self.block_outputs,
+                    calls=self.calls,returns=self.returns,boundaries=self.boundaries,pruned_edges=self.pruned_edges,iterations=self.iterations,
+                    block_updates=self.block_updates)

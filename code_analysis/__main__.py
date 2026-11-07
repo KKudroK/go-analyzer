@@ -1,0 +1,55 @@
+import json
+import sys
+from dataclasses import replace
+from memory_input import ProcessMemory
+from runtime_state.cli import ArgumentParser
+from runtime_state import RuntimeLimits,load_profile
+from runtime_state.analysis_session import AnalysisSettings
+from runtime_metadata import Limits
+from code_recovery import CodeLimits
+from code_recovery.disassemble import DecoderUnavailable
+from control_flow.models import GraphLimits
+from analysis_scope.cli import add_scope_arguments,scope_options
+from .models import AdvancedLimits
+from .recovery import analyze_code
+from .output import write_text
+
+def main(argv=None):
+    parser=ArgumentParser(description='Go 1.26 amd64 instruction IR and intraprocedural data-flow')
+    parser.add_argument('--core',required=True);parser.add_argument('--manifest',required=True)
+    parser.add_argument('--profile',required=True)
+    parser.add_argument('--stage',choices=('ir','dataflow'),required=True)
+    parser.add_argument('--moduledata-address',action='append',type=lambda v:int(v,0))
+    parser.add_argument('--function-name',action='append')
+    parser.add_argument('--function-address',action='append',type=lambda v:int(v,0))
+    parser.add_argument('--with-goroutines',action='store_true')
+    parser.add_argument('--allgs-address',type=lambda v:int(v,0))
+    parser.add_argument('--format',choices=('text','json'),default='text')
+    groups=((CodeLimits,''),(RuntimeLimits,''),(GraphLimits,''),(Limits,'metadata_'),(AdvancedLimits,''))
+    phase1={'max_ir_ops','max_expression_nodes','max_ssa_values','max_memory_cells','max_def_use_edges','max_worklist_updates','max_block_updates'}
+    for cls,prefix in groups:
+        for name,value in vars(cls()).items():
+            if cls is AdvancedLimits and name not in phase1:continue
+            parser.add_argument('--'+(prefix+name).replace('_','-'),type=lambda v:int(v,0),default=value)
+    add_scope_arguments(parser)
+    try:
+        args=parser.parse_args(argv)
+        def limits(cls,prefix=''):
+            return cls(**{n:getattr(args,prefix+n) for n in vars(cls()) if hasattr(args,prefix+n)})
+        scope=scope_options(args)
+        request=replace(scope['scope_request'],function_names=tuple(args.function_name or ()),function_addresses=tuple(args.function_address or ()))
+        settings=AnalysisSettings(module_addresses=args.moduledata_address,scope_request=request,scope_limits=scope['scope_limits'],
+            runtime_limits=limits(RuntimeLimits),metadata_limits=limits(Limits,'metadata_'),code_limits=limits(CodeLimits),
+            graph_limits=limits(GraphLimits),advanced_limits=limits(AdvancedLimits),with_goroutines=args.with_goroutines,
+            allgs_address=args.allgs_address)
+        profile=load_profile(args.profile)
+        with ProcessMemory.open(args.core,args.manifest) as memory:
+            report=analyze_code(memory,profile=profile,settings=settings,stage=args.stage)
+        if args.format=='json':json.dump(report.to_dict(),sys.stdout,ensure_ascii=True,indent=2);print()
+        else:
+            write_text(report,sys.stdout)
+            if not report.complete:print('부분 결과입니다. --format json으로 단계별 상태·경계·증거를 확인하세요.',file=sys.stderr)
+        return 0 if report.complete else 2
+    except (ValueError,OSError,DecoderUnavailable) as exc:
+        print(json.dumps(dict(error=type(exc).__name__,message=str(exc))),file=sys.stderr);return 1
+if __name__=='__main__':sys.exit(main())

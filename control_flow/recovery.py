@@ -22,9 +22,25 @@ class ScanMemory(BudgetMemory):
 
 
 def recover_control_flow(memory, module_addresses=None, *, profile, function_names=None,
-                         function_addresses=None, with_goroutines=False, code_limits=None,
+                         function_addresses=None, with_goroutines=None, code_limits=None,
                          metadata_limits=None, runtime_limits=None, graph_limits=None,
-                         allgs_address=None, scope_request=None, scope_limits=None):
+                         allgs_address=None, scope_request=None, scope_limits=None, session=None):
+    if session is not None:
+        from dataclasses import replace
+        from .scoped import recover_scoped
+        session.require_same_input(memory,profile)
+        req=scope_request or session.settings.scope_request
+        req=replace(req,function_names=req.function_names+tuple(function_names or ()),
+                    function_addresses=req.function_addresses+tuple(function_addresses or ()))
+        session.require_options(module_addresses=module_addresses,scope_request=req,scope_limits=scope_limits,
+            with_goroutines=with_goroutines,allgs_address=allgs_address,code_limits=code_limits,
+            graph_limits=graph_limits,runtime_limits=runtime_limits,metadata_limits=metadata_limits)
+        st=session.settings
+        return session.memo('control_flow',lambda:recover_scoped(memory,st.module_addresses,profile=profile,
+            scope_request=st.scope_request,scope_limits=st.scope_limits,with_goroutines=st.with_goroutines,
+            allgs_address=st.allgs_address,code_limits=st.code_limits,metadata_limits=st.metadata_limits,
+            runtime_limits=st.runtime_limits,graph_limits=st.graph_limits,session=session))
+    with_goroutines=bool(with_goroutines)
     if scope_request is not None:
         from .scoped import recover_scoped
         return recover_scoped(memory,module_addresses,profile=profile,scope_request=scope_request,
