@@ -11,6 +11,13 @@ def expression(e):
 def write_text(report,stream):
     print(f'Go code analysis — {report.stage} — complete={report.complete}',file=stream)
     print('Static possible dependencies; generated IDs; no execution history or source variable names.',file=stream)
+    if report.stage=='pseudocode':
+        print('Pseudocode status: '+str(report.pseudocode.status.to_dict()),file=stream)
+        for row in report.pseudocode.functions:
+            print(f'\n{row["name"]} @ 0x{row["entry_pc"]:x}',file=stream);print(row['text'],file=stream)
+        if report.taint is not None:write_taint(report.taint,stream)
+        return
+    if report.stage=='taint':write_taint(report.taint,stream);return
     for row in report.functions:
         ir=row['ir'];df=row['dataflow']
         print(f"\n{ir.function['name']} @ 0x{ir.function['entry_pc']:x}",file=stream)
@@ -41,3 +48,12 @@ def write_text(report,stream):
         for frame in calls.observations['items']:
             print(f"  snapshot G={frame['goid']} frame={frame['frame_index']} PC=0x{frame['raw_pc']:x}",file=stream)
             for value in frame['values']:print(f"    {value['role']}[{value['index']}] {value['storage']} = {value['value']} ({value['status']})",file=stream)
+
+
+def write_taint(report,stream):
+    print('Taint status: '+str(report.status.to_dict()),file=stream)
+    print('Explicit-flow candidates; witnesses are dependencies, not execution traces.',file=stream)
+    for f in report.findings:
+        pc='unresolved' if f.get('pc') is None else hex(f['pc'])
+        print(f"  sink {f['sink']} @ {pc}: {f['status']}, labels={f.get('labels',[])}, witnesses={f.get('witnesses',[])}",file=stream)
+    for row in report.unresolved:print('  unresolved: '+str(row),file=stream)

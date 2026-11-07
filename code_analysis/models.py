@@ -22,6 +22,8 @@ class AdvancedLimits:
     max_summary_rounds: int = 32
     max_taint_labels: int = 256
     max_taint_facts: int = 1000000
+    max_taint_steps: int = 2000000
+    max_taint_call_depth: int = 32
     max_witness_nodes: int = 100000
     max_pseudocode_nodes: int = 1000000
     def __post_init__(self):
@@ -74,8 +76,11 @@ class AdvancedReport:
     evidence: dict
     usage: dict
     interprocedural: object = None
+    taint: object = None
+    pseudocode: object = None
     @property
     def complete(self):
+        if any(stage is not None and not stage.status.complete for stage in (self.taint,self.pseudocode)):return False
         if self.interprocedural is not None and (not self.interprocedural.converged or self.interprocedural.issues or self.interprocedural.observations['status'] not in ('complete','not_requested')):return False
         source=self.source['completion']
         return (bool(self.functions) and not self.source['issues'] and not self.source['unmatched_selectors']
@@ -90,10 +95,12 @@ class AdvancedReport:
             scope=dict(execution_history=False,source_reconstruction=False,snapshot_values_used=False,
                 dependencies='interprocedural_path_insensitive' if self.interprocedural else 'intraprocedural_path_insensitive',
                 call_effects='bounded_summaries_with_unknown_boundaries' if self.interprocedural else 'conservative_unknown',
-                abi_argument_roles='evidence_bound_layouts' if self.interprocedural else 'not_implemented',taint='not_implemented',pseudocode='not_implemented'),
+                abi_argument_roles='evidence_bound_layouts' if self.interprocedural else 'not_implemented',taint='explicit_flow' if self.taint else 'not_requested',pseudocode='machine_level' if self.pseudocode else 'not_requested'),
             source=self.source,functions=[dict(ir=row['ir'].to_dict(),
                 dataflow=None if row['dataflow'] is None else row['dataflow'].to_dict()) for row in self.functions],
             interprocedural=None if self.interprocedural is None else self.interprocedural.to_dict(),
+            taint=None if self.taint is None else self.taint.to_dict(),
+            pseudocode=None if self.pseudocode is None else self.pseudocode.to_dict(),
             evidence=self.evidence,usage=self.usage,
             counts=dict(functions=len(self.functions),instructions=sum(len(r['ir'].instructions) for r in self.functions),
                 supported_instructions=sum(i.supported for r in self.functions for i in r['ir'].instructions),

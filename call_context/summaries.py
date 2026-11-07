@@ -63,7 +63,7 @@ class Exporter:
         if ident in seen:return False
         seen.add(ident);v=self.report.values[ident]
         if v['kind']=='entry_memory':return True
-        return v['kind']=='phi' and all(self.entry_memory(i,set(seen)) for i in v.get('operands',[]))
+        return v['kind'] in ('phi','memory_checkpoint') and all(self.entry_memory(i,set(seen)) for i in v.get('operands',[]))
     def identity_input(self,ident):
         visited=set();roots=set();pending=[ident]
         while pending:

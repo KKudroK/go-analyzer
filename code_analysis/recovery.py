@@ -7,11 +7,12 @@ from data_flow import analyze_function
 from .models import AdvancedReport
 
 def analyze_code(memory,*,profile,stage='dataflow',scope_request=None,module_addresses=None,
-                 limits=None,settings=None,session=None,with_objects=None,signature_hints=None):
-    if stage not in ('ir','dataflow','calls'):raise ValueError('supported stages: ir, dataflow, calls')
+                 limits=None,settings=None,session=None,with_objects=None,signature_hints=None,taint_policy=None):
+    if stage not in ('ir','dataflow','calls','taint','pseudocode'):raise ValueError('supported stages: ir, dataflow, calls, taint, pseudocode')
     import json
     hint_json=None if signature_hints is None else json.dumps(signature_hints,sort_keys=True,separators=(',',':'))
-    options=dict(scope_request=scope_request,module_addresses=module_addresses,advanced_limits=limits,with_objects=with_objects,signature_hints_json=hint_json)
+    policy_json=None if taint_policy is None else json.dumps(taint_policy,sort_keys=True,separators=(',',':'))
+    options=dict(taint_policy_json=policy_json,scope_request=scope_request,module_addresses=module_addresses,advanced_limits=limits,with_objects=with_objects,signature_hints_json=hint_json)
     if session is None:
         configured=settings or AnalysisSettings()
         configured=replace(configured,**{k:v for k,v in options.items() if v is not None})
@@ -19,6 +20,8 @@ def analyze_code(memory,*,profile,stage='dataflow',scope_request=None,module_add
     else:
         session.require_same_input(memory,profile);session.require_options(**options)
         if settings is not None and settings!=session.settings:raise ValueError('analysis session settings mismatch')
+    if stage=='taint' and session.settings.taint_policy_json is None:raise ValueError('taint stage requires a taint policy')
+    if stage in ('ir','dataflow','calls') and session.settings.taint_policy_json is not None:raise ValueError('taint policy requires taint or pseudocode stage')
     def recover():
         flow=recover_control_flow(memory,profile=profile,session=session)
         lifted=session.memo('instruction_ir',lambda:[lift_function(f,evidence=session.evidence,budget=session.advanced_budget)
@@ -26,14 +29,22 @@ def analyze_code(memory,*,profile,stage='dataflow',scope_request=None,module_add
         # Phase 1 does not guess a callee's convention from its name or entry address.
         data=session.memo('data_flow',lambda:[analyze_function(ir,budget=session.advanced_budget) for ir in lifted]) if stage=='dataflow' else [None]*len(lifted)
         calls=None
-        if stage=='calls':
+        if stage in ('calls','taint','pseudocode'):
             from call_context.recovery import analyze_calls
             calls=session.memo('interprocedural',lambda:analyze_calls(session,lifted,flow))
             data=[calls.dataflow_reports[ir.identity] for ir in lifted]
+        taint=None;pseudo=None
+        if stage in ('taint','pseudocode') and session.settings.taint_policy_json is not None:
+            from taint_analysis import analyze_taint
+            taint=session.memo('taint',lambda:analyze_taint(lifted,calls.dataflow_reports,calls,json.loads(session.settings.taint_policy_json),
+                budget=session.advanced_budget,catalog=session.get_catalog(),evidence=session.evidence.records))
+        if stage=='pseudocode':
+            from pseudocode import recover_pseudocode
+            pseudo=session.memo('pseudocode',lambda:recover_pseudocode(lifted,calls.dataflow_reports,calls,taint,budget=session.advanced_budget))
         source=flow.to_dict()
         source={k:source[k] for k in ('completion','discovery','sources','analysis_scope','calls','observations',
                                       'goroutines','unmatched_selectors','unprocessed_functions','issues')}
         usage=dict(flow.usage,advanced=session.advanced_budget.summary())
         return AdvancedReport(session.token,profile.id,stage,flow.process,source,
-                              [dict(ir=ir,dataflow=df) for ir,df in zip(lifted,data)],dict(session.evidence.records),usage,calls)
+                              [dict(ir=ir,dataflow=df) for ir,df in zip(lifted,data)],dict(session.evidence.records),usage,calls,taint,pseudo)
     return session.memo('advanced_report:'+stage,recover)

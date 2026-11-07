@@ -82,7 +82,15 @@ class Solver:
     def transfer(self,block,state):
         state=state.copy()
         for pc in self.blocks[block]['instructions']:
-            before=state.copy();ins=self.instructions.get(pc)
+            ins=self.instructions.get(pc)
+            if ins is not None and any(e.kind=='call' for e in ins.effects):
+                # A policy source at this boundary must not label earlier SSA uses.
+                for name,value in list(state.registers.items()):
+                    state.registers[name]=self.values.define(('call_input',pc,name),value.width,'definition',[value],
+                        constant=value.constant,address=value.address,pc=pc,evidence=ins.evidence,
+                        detail=dict(machine_register=name,call_input=True))
+                state.memory=self.values.define(('call_input_memory',pc),0,'memory_checkpoint',[state.memory],pc=pc,evidence=ins.evidence)
+            before=state.copy()
             if pc in self.observe_pcs:self.report.observed_states[pc]=before.to_dict()
             if ins is None:
                 self.havoc(state,before,('missing',pc),pc,None);self.processing=False
@@ -107,7 +115,7 @@ class Solver:
                     self.boundary(pc,kind,effect.extra.get('reason','callee_effects_not_modeled'),ins.evidence)
                 elif kind=='call':
                     self.call_rows[pc]=dict(pc=pc,evidence=ins.evidence,target=evaluate(effect.expr).fact(),
-                        incoming_registers={n:v.id for n,v in before.registers.items()},memory=before.memory.id,
+                        incoming_registers={n:v.id for n,v in before.registers.items()},memory=before.memory.id,incoming_state=before.to_dict(),
                         callee_sp=evaluate(effect.extra['callee_sp']).fact(),return_pc=effect.extra['return_pc'],
                         return_slot=evaluate(effect.extra['return_slot']).fact(),roles='unknown',execution='possible_call')
                 elif kind=='return':
@@ -119,6 +127,12 @@ class Solver:
                     if kind=='branch':self.conditions[pc]=value.constant
                 elif kind!='nop':
                     self.havoc(state,before,key,pc,ins.evidence);self.boundary(pc,'unknown_ir_effect',kind,ins.evidence)
+            if pc in self.call_rows:
+                for name,value in list(state.registers.items()):
+                    state.registers[name]=self.values.define(('call_output',pc,name),value.width,'definition',[value],
+                        constant=value.constant,address=value.address,pc=pc,evidence=ins.evidence,
+                        detail=dict(machine_register=name,call_output=True))
+                self.call_rows[pc]['outgoing_state']=state.to_dict()
         return state
     def solve(self):
         if not self.blocks:
