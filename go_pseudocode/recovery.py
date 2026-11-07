@@ -7,9 +7,13 @@ from .build import build_function
 from .signatures import bind_roles
 from .rewrite import simplify
 from .render import render_function
+from .variables import recover_variables
+from .types import bind_types
+from .structure import structure
+from .runtime_folds import fold_runtime
 
 
-def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None,taint=None):
+def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None,taint=None,type_index=None):
     token,revision=check_revision(irs,final_dataflow,calls,{'scope':'local'})
     if signatures is not None and signatures.session_token!=token:raise ValueError('mixed Go signature session')
     if calls is not None:
@@ -22,7 +26,8 @@ def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None
     for ir in irs:
         df=final_dataflow[ir.identity];f=build_function(ir,df,budget=budget)
         bind_roles(f,df,signatures,[] if calls is None else calls.call_context,budget=budget)
-        simplify(f,budget=budget);render_function(f,budget=budget)
+        simplify(f,budget=budget);recover_variables(f,df,budget=budget);bind_types(f,type_index,budget=budget)
+        structure(f,budget=budget);fold_runtime(f,calls,budget=budget);render_function(f,budget=budget)
         if f.mode=='machine_fallback':
             f.text='// Go-like fallback: '+f.fallback_reason+'\n'+raw[ir.identity]['text']
         result.functions.append(f)
