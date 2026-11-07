@@ -83,9 +83,10 @@ class AdvancedReport:
     interprocedural: object = None
     taint: object = None
     pseudocode: object = None
+    go_pseudocode: object = None
     @property
     def complete(self):
-        if any(stage is not None and not stage.status.complete for stage in (self.taint,self.pseudocode)):return False
+        if any(stage is not None and not stage.status.complete for stage in (self.taint,self.pseudocode,self.go_pseudocode)):return False
         if self.interprocedural is not None and (not self.interprocedural.converged or self.interprocedural.issues or self.interprocedural.observations['status'] not in ('complete','not_requested')):return False
         source=self.source['completion']
         return (bool(self.functions) and not self.source['issues'] and not self.source['unmatched_selectors']
@@ -106,6 +107,8 @@ class AdvancedReport:
             interprocedural=None if self.interprocedural is None else self.interprocedural.to_dict(),
             taint=None if self.taint is None else self.taint.to_dict(),
             pseudocode=None if self.pseudocode is None else self.pseudocode.to_dict(),
+            pseudocode_style='go' if self.go_pseudocode is not None else 'machine',
+            go_pseudocode=None if self.go_pseudocode is None else self.go_pseudocode.to_dict(),
             evidence=self.evidence,usage=self.usage,
             counts=dict(functions=len(self.functions),instructions=sum(len(r['ir'].instructions) for r in self.functions),
                 supported_instructions=sum(i.supported for r in self.functions for i in r['ir'].instructions),
