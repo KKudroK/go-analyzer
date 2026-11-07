@@ -1,0 +1,476 @@
+{
+  "id": "go1.26.0-linux-amd64",
+  "go_version": "go1.26.0",
+  "os": "linux",
+  "architecture": "x86_64",
+  "pointer_size": 8,
+  "byte_order": "little",
+  "page_size": 8192,
+  "structs": {
+    "g": {
+      "size": 456,
+      "fields": {
+        "stack": {
+          "offset": 0,
+          "size": 16,
+          "type": "runtime.stack"
+        },
+        "sched": {
+          "offset": 56,
+          "size": 48,
+          "type": "runtime.gobuf"
+        },
+        "syscallsp": {
+          "offset": 104,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "syscallpc": {
+          "offset": 112,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "syscallbp": {
+          "offset": 120,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "m": {
+          "offset": 48,
+          "size": 8,
+          "type": "*runtime.m"
+        },
+        "goid": {
+          "offset": 152,
+          "size": 8,
+          "type": "uint64"
+        },
+        "atomicstatus": {
+          "offset": 144,
+          "size": 4,
+          "type": "internal/runtime/atomic.Uint32"
+        },
+        "startpc": {
+          "offset": 304,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "gopc": {
+          "offset": 288,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "parentGoid": {
+          "offset": 280,
+          "size": 8,
+          "type": "uint64"
+        },
+        "waitreason": {
+          "offset": 176,
+          "size": 1,
+          "type": "runtime.waitReason"
+        },
+        "asyncSafePoint": {
+          "offset": 180,
+          "size": 1,
+          "type": "bool"
+        }
+      }
+    },
+    "gobuf": {
+      "size": 48,
+      "fields": {
+        "sp": {
+          "offset": 0,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "pc": {
+          "offset": 8,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "bp": {
+          "offset": 40,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "g": {
+          "offset": 16,
+          "size": 8,
+          "type": "runtime.guintptr"
+        }
+      }
+    },
+    "m": {
+      "size": 1824,
+      "fields": {
+        "g0": {
+          "offset": 0,
+          "size": 8,
+          "type": "*runtime.g"
+        },
+        "gsignal": {
+          "offset": 72,
+          "size": 8,
+          "type": "*runtime.g"
+        },
+        "curg": {
+          "offset": 184,
+          "size": 8,
+          "type": "*runtime.g"
+        },
+        "procid": {
+          "offset": 64,
+          "size": 8,
+          "type": "uint64"
+        }
+      }
+    },
+    "mheap": {
+      "size": 93464,
+      "fields": {
+        "allspans": {
+          "offset": 65864,
+          "size": 24,
+          "type": "struct []*runtime.mspan"
+        },
+        "sweepgen": {
+          "offset": 65856,
+          "size": 4,
+          "type": "uint32"
+        }
+      }
+    },
+    "mspan": {
+      "size": 160,
+      "fields": {
+        "startAddr": {
+          "offset": 24,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "npages": {
+          "offset": 32,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "freeindex": {
+          "offset": 48,
+          "size": 2,
+          "type": "uint16"
+        },
+        "nelems": {
+          "offset": 50,
+          "size": 2,
+          "type": "uint16"
+        },
+        "freeIndexForScan": {
+          "offset": 52,
+          "size": 2,
+          "type": "uint16"
+        },
+        "allocBits": {
+          "offset": 64,
+          "size": 8,
+          "type": "*runtime.gcBits"
+        },
+        "gcmarkBits": {
+          "offset": 72,
+          "size": 8,
+          "type": "*runtime.gcBits"
+        },
+        "sweepgen": {
+          "offset": 88,
+          "size": 4,
+          "type": "uint32"
+        },
+        "allocCount": {
+          "offset": 96,
+          "size": 2,
+          "type": "uint16"
+        },
+        "spanclass": {
+          "offset": 98,
+          "size": 1,
+          "type": "runtime.spanClass"
+        },
+        "state": {
+          "offset": 99,
+          "size": 1,
+          "type": "runtime.mSpanStateBox"
+        },
+        "isUserArenaChunk": {
+          "offset": 101,
+          "size": 1,
+          "type": "bool"
+        },
+        "elemsize": {
+          "offset": 104,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "limit": {
+          "offset": 112,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "largeType": {
+          "offset": 152,
+          "size": 8,
+          "type": "*internal/abi.Type"
+        }
+      }
+    },
+    "gcBits": {
+      "size": 1,
+      "fields": {
+        "x": {
+          "offset": 0,
+          "size": 1,
+          "type": "uint8"
+        }
+      }
+    }
+  },
+  "constants": {
+    "g_states": {
+      "0": "idle",
+      "1": "runnable",
+      "2": "running",
+      "3": "syscall",
+      "4": "waiting",
+      "6": "dead",
+      "8": "copystack",
+      "9": "preempted",
+      "10": "leaked",
+      "11": "deadextra"
+    },
+    "g_scan": 4096,
+    "g_scan_states": [
+      1,
+      2,
+      3,
+      4,
+      9,
+      10,
+      11
+    ],
+    "span_states": {
+      "0": "dead",
+      "1": "inuse",
+      "2": "manual"
+    },
+    "func_ids": {
+      "FuncIDNormal": 0,
+      "FuncID_abort": 1,
+      "FuncID_asmcgocall": 2,
+      "FuncID_asyncPreempt": 3,
+      "FuncID_cgocallback": 4,
+      "FuncID_corostart": 5,
+      "FuncID_debugCallV2": 6,
+      "FuncID_gcBgMarkWorker": 7,
+      "FuncID_goexit": 8,
+      "FuncID_gogo": 9,
+      "FuncID_gopanic": 10,
+      "FuncID_handleAsyncEvent": 11,
+      "FuncID_mcall": 12,
+      "FuncID_morestack": 13,
+      "FuncID_mstart": 14,
+      "FuncID_panicwrap": 15,
+      "FuncID_rt0_go": 16,
+      "FuncID_runtime_main": 17,
+      "FuncID_runFinalizers": 18,
+      "FuncID_runCleanups": 19,
+      "FuncID_sigpanic": 20,
+      "FuncID_systemstack": 21,
+      "FuncID_systemstack_switch": 22,
+      "FuncIDWrapper": 23
+    },
+    "top_frame": 1,
+    "sp_write": 2,
+    "malloc_header_size": 8,
+    "min_size_for_malloc_header": 512,
+    "tiny_size": 16,
+    "size_classes": [
+      0,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      80,
+      96,
+      112,
+      128,
+      144,
+      160,
+      176,
+      192,
+      208,
+      224,
+      240,
+      256,
+      288,
+      320,
+      352,
+      384,
+      416,
+      448,
+      480,
+      512,
+      576,
+      640,
+      704,
+      768,
+      896,
+      1024,
+      1152,
+      1280,
+      1408,
+      1536,
+      1792,
+      2048,
+      2304,
+      2688,
+      3072,
+      3200,
+      3456,
+      4096,
+      4864,
+      5376,
+      6144,
+      6528,
+      6784,
+      6912,
+      8192,
+      9472,
+      9728,
+      10240,
+      10880,
+      12288,
+      13568,
+      14336,
+      16384,
+      18432,
+      19072,
+      20480,
+      21760,
+      24576,
+      27264,
+      28672,
+      32768
+    ],
+    "size_class_pages": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      3,
+      2,
+      3,
+      1,
+      3,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      7,
+      6,
+      5,
+      4,
+      3,
+      5,
+      7,
+      2,
+      9,
+      7,
+      5,
+      8,
+      3,
+      10,
+      7,
+      4
+    ]
+  },
+  "evidence": {
+    "compiler": "go1.26.0",
+    "build_settings": [
+      {
+        "Key": "-buildmode",
+        "Value": "exe"
+      },
+      {
+        "Key": "-compiler",
+        "Value": "gc"
+      },
+      {
+        "Key": "CGO_ENABLED",
+        "Value": "0"
+      },
+      {
+        "Key": "GOARCH",
+        "Value": "amd64"
+      },
+      {
+        "Key": "GOOS",
+        "Value": "linux"
+      },
+      {
+        "Key": "GOAMD64",
+        "Value": "v1"
+      }
+    ],
+    "experiments": "Go1.26.0 defaults; GOEXPERIMENT unset",
+    "source_sha256": {
+      "runtime/runtime2.go": "1aae37f643d6092ab3911ae5bf95b14941e88efc2c17609bb1db29f6c70841dd",
+      "runtime/mheap.go": "6147548986e268b53fca158135149396a586cfd7d82aef7669b06f59a113bc04",
+      "runtime/mbitmap.go": "e107a955bb9db0f9c5d0d1f128978723f1e5b1c02c46a020f4310f47e8739bc2",
+      "runtime/traceback.go": "5e36274d9f72398d5d5287d8baffc94570719ec639ff0c2ef3a2ed0266f3e350",
+      "internal/abi/symtab.go": "2f3d299e58f35669206f58a0e637a27e3d2a49a5e07dbbe8ad62a0155051fe91",
+      "internal/runtime/gc/sizeclasses.go": "7626b00bbb416c25c5279b29aa73a072d74ace3444e58b178a6ff855a2deec2c",
+      "internal/runtime/gc/malloc.go": "889e4ee48345fd246b261a9352a0f8b9deb2c595ab59629c0ca70f7eaf06462c"
+    },
+    "layout_basis": "independent optimized Linux/amd64 ELF DWARF"
+  }
+}
