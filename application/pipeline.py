@@ -150,6 +150,11 @@ def build_snapshot(memory, profile, *, settings=None):
     reference_graph=build_reference_graph(objects,roots,value_links,frame_status=artifacts['frame_values']['status'])
     artifacts['reference_graph']=dict(status=reference_graph['status'],issues=reference_graph['issues'],records=reference_graph)
     stages['reference_graph']=dict(status=reference_graph['status'],issues=reference_graph['issues'])
+    from object_linking.resource_references.contexts import link_contexts
+    resource_contexts=link_contexts(reference_graph,{k:artifacts[k] for k in ('files','sockets','processes','ipc')},frame_links)
+    artifacts['resource_contexts']=resource_contexts
+    stages['resource_contexts']=dict(status=resource_contexts['status'],issues=resource_contexts['issues'])
+    relations['resource_contexts']=resource_contexts['records']
     complete=bool(entries) and all(v['status']=='complete' for v in stages.values())
     return dict(schema_version=1,analysis=dict(session_token=session.token,profile=profile.id,
         process=dict(pid=memory.pid,starttime=memory.starttime,architecture=memory.architecture,capture_complete=memory.capture_complete),
