@@ -11,6 +11,8 @@ class ObjectLimits:
     max_elements: int = 1024
     max_value_bytes: int = 4096
     max_total_value_bytes: int = 16 * 1024 * 1024
+    max_map_directory_entries: int = 4096
+    max_map_groups: int = 4096
 
     def __post_init__(self):
         for name, f in self.__dataclass_fields__.items():
