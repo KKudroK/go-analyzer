@@ -142,6 +142,10 @@ def build_snapshot(memory, profile, *, settings=None):
         object_edges=[x.to_dict() for x in objects.edges] if objects else [],
         context_links=[x.to_dict() for x in objects.context_links] if objects else [],
         call_observations=[] if advanced is None or advanced.interprocedural is None else advanced.interprocedural.observations)
+    from object_linking.reference_graph import build_reference_graph
+    reference_graph=build_reference_graph(objects,roots,value_links,frame_status=artifacts['frame_values']['status'])
+    artifacts['reference_graph']=dict(status=reference_graph['status'],issues=reference_graph['issues'],records=reference_graph)
+    stages['reference_graph']=dict(status=reference_graph['status'],issues=reference_graph['issues'])
     complete=bool(entries) and all(v['status']=='complete' for v in stages.values())
     return dict(schema_version=1,analysis=dict(session_token=session.token,profile=profile.id,
         process=dict(pid=memory.pid,starttime=memory.starttime,architecture=memory.architecture,capture_complete=memory.capture_complete),

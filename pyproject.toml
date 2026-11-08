@@ -15,6 +15,7 @@ code = ["capstone>=5.0.9,<6"]
 
 [project.scripts]
 kkudrok-go = "application.cli:main"
+kkudrok-reference-path = "presentation.reference_cli:main"
 kkudrok-memory-input = "memory_input.__main__:main"
 kkudrok-pcheader = "pcheader.__main__:main"
 kkudrok-moduledata = "moduledata.__main__:main"
