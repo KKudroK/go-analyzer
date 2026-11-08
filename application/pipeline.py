@@ -1,7 +1,7 @@
 """Default all-function orchestration over one read-only PodDump input.
 
-CFG and IR complete their attempts before optional state discovery. A
-missing heap never suppresses already recovered functions or machine code.
+CFG completes before optional state discovery; advanced work then uses cached
+frames for priorities. Missing state never suppresses functions or machine code.
 """
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -25,7 +25,7 @@ EXPECTED_FAILURES=(ValueError,OSError,BudgetExceeded,AdvancedLimit,GraphLimitExc
 
 
 def build_snapshot(memory, profile, *, settings=None):
-    settings=replace(settings or AnalysisSettings(pseudocode_style='go'), observe_cached_runtime=True)
+    settings=replace(settings or AnalysisSettings(pseudocode_style='go'), observe_cached_runtime=True, allocate_advanced_budget=True)
     if settings.scope_request != ScopeRequest() or settings.with_objects or settings.with_goroutines:
         raise ValueError('default pipeline requires all-function scope and separate observation stages')
     if settings.pseudocode_style!='go':raise ValueError('default pipeline requires Go-like presentation')
@@ -52,8 +52,6 @@ def build_snapshot(memory, profile, *, settings=None):
     # Persist flow separately; advanced failures must never discard decoded bytes.
     flow=attempt('code',lambda:recover_control_flow(memory,profile=profile,session=session)) if catalog else None
     advanced=None
-    if flow is not None:
-        advanced=attempt('ir',lambda:analyze_code(memory,profile=profile,session=session,stage='ir'))
     types=attempt('types',session.get_types) if catalog else None
     if types is not None:
         stages['types']['status']='complete' if types and all(t.complete for t in types) else 'partial'
@@ -63,7 +61,7 @@ def build_snapshot(memory, profile, *, settings=None):
             types=[r.to_dict() for r in types] if types is not None else [],
             pc_metadata=[r.to_dict() for r in catalog.pc_reports.values()] if catalog else [],
             build_info=scope.build_info.to_dict() if scope else None))
-    # Optional state attempts cannot suppress completed CFG/IR. Cached runtime
+    # Optional state attempts cannot suppress CFG or later IR. Cached runtime
     # evidence is supplied to the later solver to retain the exact observed PCs.
     gs=attempt('goroutines',session.get_goroutines)
     hp=attempt('heap',session.get_heap)
@@ -81,6 +79,7 @@ def build_snapshot(memory, profile, *, settings=None):
     for name in ('network','sensitive','kernel','kubernetes'):
         artifacts[name]=dict(status='not_implemented',issues=['semantic_extractor_not_implemented'],records=[])
     if flow is not None:
+        advanced=attempt('ir',lambda:analyze_code(memory,profile=profile,session=session,stage='ir'))
         calls=attempt('calls',lambda:analyze_code(memory,profile=profile,session=session,stage='calls'))
         if calls is not None:advanced=calls
         result=attempt('reconstruction',lambda:analyze_code(memory,profile=profile,session=session,stage='pseudocode'))

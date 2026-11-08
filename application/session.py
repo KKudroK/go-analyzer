@@ -31,6 +31,7 @@ class AnalysisSettings:
     mheap_address: int | None = None
     fallback: bool = False
     observe_cached_runtime: bool = False
+    allocate_advanced_budget: bool = False
     def __post_init__(self):
         if self.pseudocode_style not in ('machine','go'):raise ValueError('invalid pseudocode style')
         if self.module_addresses is not None:
@@ -49,6 +50,7 @@ class AnalysisSettings:
             if not isinstance(self.taint_policy_json,str) or len(self.taint_policy_json.encode())>1024*1024:raise ValueError('taint policy size limit')
             policy=json.loads(self.taint_policy_json);validate_policy(policy)
             object.__setattr__(self,'taint_policy_json',json.dumps(policy,sort_keys=True,separators=(',',':')))
+        if type(self.allocate_advanced_budget) is not bool:raise ValueError('invalid advanced allocation flag')
         if type(self.observe_cached_runtime) is not bool:raise ValueError('invalid cached runtime observation flag')
         if type(self.with_objects) is not bool:raise ValueError('invalid object observation flag')
         if self.with_objects:object.__setattr__(self,'with_goroutines',True)

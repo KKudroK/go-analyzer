@@ -33,7 +33,7 @@ def attach_call_observations(session, ir_reports, flow, report, *, goroutines, o
             or any(ir.session_token!=session.token for ir in ir_reports)):
         raise ValueError('observation session/identity mismatch')
     if not goroutines:return report.observations
-    catalog=session.get_catalog();work=session.advanced_budget
+    catalog=session.get_catalog();work=session.advanced_budget.stage('calls')
     frames=_observation_frames(goroutines)
     if goroutines:
         report.observations=dict(status='complete' if goroutines.complete and (objects is None or objects.complete) else 'partial',items=[],

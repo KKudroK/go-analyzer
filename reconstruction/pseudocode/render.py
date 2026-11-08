@@ -28,7 +28,9 @@ def recover_pseudocode(ir_reports,dataflow_reports,calls=None,taint=None,*,budge
     taint_at=defaultdict(list)
     if taint:
         for w in taint.witness_nodes:taint_at[tuple(w['identity']),w['pc']].append(w['id'])
+    stage_budget=budget
     for ir in ir_reports:
+        budget=stage_budget.for_function(ir.identity)
         starts=[b['start'] for b in ir.blocks];pcs=[i.pc for i in ir.instructions]
         if len(starts)!=len(set(starts)) or len(pcs)!=len(set(pcs)):raise ValueError('duplicate pseudocode block/instruction')
         df=dataflow_reports[ir.identity];row=dict(identity=list(ir.identity),name=ir.function['name'],entry_pc=ir.function['entry_pc'],

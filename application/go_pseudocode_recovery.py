@@ -23,13 +23,15 @@ def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None
     signatures=signatures or SignatureIndex(token)
     if taint is not None and (taint.session_token!=token or taint.revision!=revision):raise ValueError('mixed taint session/revision')
     # Build the existing auditable fallback before spending presentation budgets.
-    if machine is None:machine=recover_pseudocode(irs,final_dataflow,calls,taint,budget=budget)
+    if machine is None:machine=recover_pseudocode(irs,final_dataflow,calls,taint,budget=budget.stage('machine'))
     elif ((machine.session_token,machine.revision)!=(token,revision)
           or {tuple(f['identity']) for f in machine.functions}!=set(final_dataflow)):
         raise ValueError('machine presentation input/session/revision mismatch')
     result=GoReport(token,revision,machine=machine);raw={tuple(f['identity']):f for f in machine.functions}
     evidence=EvidenceIndex(irs,taint,calls,budget)
+    stage_budget=budget
     for ir in irs:
+        budget=stage_budget.for_function(ir.identity)
         df=final_dataflow[ir.identity];f=build_function(ir,df,budget=budget)
         bind_roles(f,df,signatures,[] if calls is None else calls.call_context,budget=budget)
         simplify(f,budget=budget);recover_variables(f,df,budget=budget);bind_types(f,type_index,budget=budget)

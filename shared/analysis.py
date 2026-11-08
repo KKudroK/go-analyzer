@@ -43,6 +43,20 @@ class AdvancedBudget:
     limits: AdvancedLimits = field(default_factory=AdvancedLimits)
     used: dict = field(default_factory=dict)
     stops: list = field(default_factory=list)
+    _allocation: object = field(default=None,init=False,repr=False)
+    @property
+    def allocated(self):return self._allocation is not None
+    def configure_allocations(self,groups):
+        if self._allocation is not None:
+            if self._allocation.groups!=groups:raise ValueError('advanced allocation cannot change within a session')
+            return
+        if self.used:raise ValueError('advanced allocation must precede charged work')
+        from .analysis_budget import Allocations
+        self._allocation=Allocations(self,groups)
+    def stage(self,name):return self._allocation.stage(name) if self._allocation else self
+    def for_function(self,identity):
+        if self._allocation:raise ValueError('select an advanced stage before allocating a function')
+        return self
     def take(self,kind,count=1):
         if type(count) is not int or count<0:raise ValueError('invalid work count')
         if self.used.get(kind,0)+count>getattr(self.limits,'max_'+kind):
@@ -50,7 +64,14 @@ class AdvancedBudget:
             if reason not in self.stops:self.stops.append(reason)
             raise AdvancedLimit(reason)
         self.used[kind]=self.used.get(kind,0)+count
-    def summary(self):return dict(used=dict(self.used),limits=asdict(self.limits),stops=list(self.stops))
+    def summary(self):
+        if self._allocation:
+            for account in self._allocation.accounts:
+                for reason in account.stops:
+                    if reason not in self.stops:self.stops.append(reason)
+        result=dict(used=dict(self.used),limits=asdict(self.limits),stops=list(self.stops))
+        if self._allocation:result['allocation']=self._allocation.summary()
+        return result
 
 class EvidenceStore:
     def __init__(self,session_token):self.session_token=session_token;self.records={}

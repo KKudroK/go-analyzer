@@ -170,10 +170,13 @@ def solve_program(ir_reports,call_sites,signatures,*,abi_functions,budget,models
         instruction=next((i for i in irs[caller].instructions if i.pc==call['address']),None)
         effects=[] if instruction is None else [e for e in instruction.effects if e.kind=='call']
         expected=target.get('entry_pc')
-        eligible=(eligible and instruction.supported and len(effects)==1 and effects[0].expr.op=='const'
+        eligible=(eligible and instruction is not None and instruction.supported and len(effects)==1 and effects[0].expr.op=='const'
             and effects[0].expr.width==64 and effects[0].expr.value==expected
             and call.get('target',expected)==expected and call.get('form','direct')=='direct')
         bindings[caller][call['address']]=callee if eligible else None
+    if budget.allocated:
+        from .allocated_summaries import solve_allocated
+        return solve_allocated(report,irs,bindings,abi_functions,budget,models,observed_pcs)
     try:
         for revision in range(1,budget.limits.max_summary_rounds+1):
             previous=report.summaries;updated={};reports={};report.revision=revision
