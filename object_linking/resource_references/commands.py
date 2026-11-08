@@ -19,7 +19,7 @@ def extract_commands(index, flow, goroutines):
         if len(rows)>index.max_records:break
     for i,call in enumerate(flow.get('calls',())):
         if not index.take() or len(rows)>index.max_records:break
-        name=(call.get('callee') or {}).get('name','').removesuffix('.abi0')
+        name=((call.get('callee') or {}).get('name') or '').removesuffix('.abi0')
         if name not in EXEC_APIS or call.get('status')!='resolved' or call.get('target_kind')!='entry':continue
         rows.append(dict(id='command_api:'+str(i),kind='command_api_call',status='valid',fields={},source_views=[],
             name=name,caller=call.get('caller'),pc=call.get('address'),execution_proven=False,

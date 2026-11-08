@@ -30,9 +30,11 @@ def endpoint(index, root, path):
         value=dict(family='ip',host=host,wildcard=not raw,port=port['value'] if port else None,zone=zone['value'])
     else:
         row.update(value=None,status='unavailable',reason='unsupported_endpoint_type');return row
-    row.update(value=value,status='valid' if row['status']=='valid' and all(p['status']=='valid' for p in parts) else 'partial',
+    confirmed=index.package_confirmed(view,'net')
+    row['evidence_refs']=index.combined_refs(row['source_views'],[row]+parts)
+    row.update(value=value,status='valid' if confirmed and row['status']=='valid' and all(p['status']=='valid' for p in parts) else 'partial',
         source_views=list(dict.fromkeys(row['source_views']+[v for p in parts for v in p['source_views']])))
-    row['evidence_refs']=index.refs(row['source_views'])
+    if not confirmed:row['reason']='package_identity_unconfirmed'
     return row
 
 

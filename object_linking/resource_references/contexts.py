@@ -39,10 +39,11 @@ def link_contexts(graph, categories, frame_functions=(), *, max_depth=16, max_st
                 if context is not None:
                     signature=tuple(e['id'] for _,e in edges)
                     if (last,signature) not in seen_paths:
-                        seen_paths.add((last,signature));cover['paths']+=1;cover['status']='linked'
+                        seen_paths.add((last,signature));cover['paths']+=1
+                        if cover['status']!='limited':cover['status']='linked'
                         confidence='partial' if resource.get('status')!='valid' else 'validated_layout'
                         rank={'validated_layout':0,'candidate':1,'partial':2}
-                        confidence=max([confidence]+[e.get('confidence','partial') for _,e in edges],key=lambda x:rank.get(x,2))
+                        confidence=max([confidence,resource.get('confidence','validated_layout')]+[e.get('confidence','partial') for _,e in edges],key=lambda x:rank.get(x,2))
                         matches=frames.get((context.get('goid'),context.get('frame_index')),[])
                         fn=matches[0] if len(matches)==1 else None
                         result['records'].append(dict(id=category+':context:'+str(len(result['records'])),
@@ -52,11 +53,14 @@ def link_contexts(graph, categories, frame_functions=(), *, max_depth=16, max_st
                             evidence_refs=[dict(file='reference_graph.json',pointer='/records/edges/'+str(i)) for i,_ in reversed(edges)]+
                             [dict(file=category+'.json',pointer='/records/'+str(ordinal))]))
                     continue
-                choices=[(i,e) for i,e in reverse[last] if e['source'] not in path]
-                if len(edges)>=max_depth:
-                    if choices:limited('context_depth_limit');cover['status']='limited'
-                    continue
-                for i,e in choices:
+                # Count both visited nodes and examined edges. Aliased nodes can
+                # be revisited through distinct paths, so a node-only budget is
+                # insufficient to bound repeated high-indegree expansions.
+                for i,e in reverse[last]:
+                    if steps>=max_steps:limited('context_steps_limit');cover['status']='limited';break
+                    steps+=1
+                    if e['source'] in path:continue
+                    if len(edges)>=max_depth:limited('context_depth_limit');cover['status']='limited';break
                     if len(queue)+steps>=max_steps:limited('context_steps_limit');cover['status']='limited';break
                     queue.append((path+(e['source'],),edges+((i,e),)))
             if steps>=max_steps:break

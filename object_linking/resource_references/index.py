@@ -17,6 +17,8 @@ class ViewIndex:
         self.max_steps, self.max_records, self.steps = max_steps, max_records, 0
         self.views, self.positions, self.types = {}, {}, {}
         self.edges = defaultdict(list)
+        self.path_edges = defaultdict(list)
+        self.reference_edges = defaultdict(list)
         records = self.artifact.get('records') or {}
         for i, view in enumerate(records.get('views', ())):
             if i >= 20000:
@@ -30,6 +32,9 @@ class ViewIndex:
             if i >= 100000:
                 self.issues.append('semantic_edge_limit');break
             self.edges[edge['source']].append((i, edge))
+            self.path_edges[(edge['source'],edge.get('path'))].append((i,edge))
+            if edge.get('relationship') in ('pointer','interface_value'):
+                self.reference_edges[edge['source']].append((i,edge))
         for report in type_reports:
             for typ in report.get('records', ()):
                 addr = typ['address']
@@ -58,11 +63,19 @@ class ViewIndex:
             if not self.take():break
             if self.matches(view, name, package):yield view
 
+    def package_confirmed(self, view, package):
+        typ=self.types.get(view['view']['type_address']) or {}
+        return typ.get('base_status')=='valid' and typ.get('details',{}).get('package_path')==package
+
     def refs(self, ids):
         return [dict(file='objects.json', pointer='/records/views/'+str(self.positions[k]), view_id=k)
                 for k in dict.fromkeys(ids) if k in self.positions]
 
-    def locate(self, root, path=()):
+    def combined_refs(self, ids, observations):
+        refs=self.refs(ids)+[r for row in observations for r in row.get('evidence_refs',[])]
+        return list({(r['file'],r['pointer']):r for r in refs}.values())
+
+    def locate(self, root, path=(), *, trace=None):
         current = self.views.get(root);trail = [];seen = set();parts = list(path)
         for _ in range(64):
             if not self.take():return None, trail, 'semantic_step_limit'
@@ -72,32 +85,34 @@ class ViewIndex:
             seen.add(state);trail.append(key)
             if current.get('kind') in ('ptr', 'interface'):
                 if (current.get('value') or {}).get('nil'):return None, trail, 'nil'
-                choices = [e for _, e in self.edges[key] if e.get('relationship') in ('pointer', 'interface_value')]
+                choices = self.reference_edges[key]
             elif parts:
                 part = parts.pop(0)
-                choices = [e for _, e in self.edges[key] if e.get('path') == part]
+                choices = self.path_edges[(key,part)]
             else:
                 return current, trail, None
             if len(choices) != 1:return None, trail, 'missing_or_ambiguous_field'
-            edge = choices[0]
+            ordinal,edge = choices[0]
+            if trace is not None:trace.append((ordinal,edge))
             if edge.get('status') not in ('resolved', 'partial'):return None, trail, 'unresolved_reference'
             current = self.views.get(edge.get('target'))
         return None, trail, 'reference_depth_limit'
 
-    def observe(self, root, path=(), *, kind=None):
-        view, trail, reason = self.locate(root, path)
+    def observe(self, root, path=(), *, kind=None, raw_string=False):
+        trace=[]
+        view, trail, reason = self.locate(root, path, trace=trace)
         row = dict(value=None, status='unavailable', source_views=trail, field_path=list(path),
-                   evidence_refs=self.refs(trail), reason=reason)
+                   evidence_refs=self.refs(trail)+[dict(file='objects.json',pointer='/records/edges/'+str(i)) for i,_ in trace], reason=reason)
         if reason:
             if reason == 'nil':row['status'] = 'nil'
             return row
         value = view.get('value')
         if kind and view.get('kind') not in kind:
             row['reason'] = 'field_kind_mismatch';return row
-        if view.get('kind') == 'string':value = value.get('text') if isinstance(value, dict) else None
+        if view.get('kind') == 'string' and not raw_string:value = value.get('text') if isinstance(value, dict) else None
         row.update(value=value, kind=view.get('kind'), view_id=view['id'], address=view['view']['address'],
-                   status='valid' if all(self.views[k].get('status') == 'valid' for k in trail) else 'partial')
-        if view.get('kind') == 'string' and (not isinstance(value, str) or len(value) > 16384):
+                   status='valid' if all(self.views[k].get('status') == 'valid' for k in trail) and all(e.get('status')=='resolved' for _,e in trace) else 'partial')
+        if view.get('kind') == 'string' and not raw_string and (not isinstance(value, str) or len(value) > 16384):
             row.update(value=None, status='unavailable', reason='missing_or_oversize_string')
         return row
 
@@ -116,15 +131,16 @@ class ViewIndex:
         view = self.views[head['view_id']];length = (view.get('value') or {}).get('length')
         if type(length) is not int or length < 0:
             head.update(value=None,status='invalid',reason='invalid_sequence_length');return head
-        vals=[];sources=list(head['source_views']);complete=length <= limit
+        vals=[];sources=list(head['source_views']);observations=[dict(head)];complete=length <= limit
         for i in range(min(length, limit)):
             row = self.observe(view['id'], (f'[{i}]',), kind=('uint8',) if bytes_only else ('string',))
             sources.extend(row['source_views'])
+            observations.append(row)
             if row['status'] != 'valid':complete=False
             val = row['value'] if row['status'] in ('valid','partial') else None
             if bytes_only and (type(val) is not int or not 0 <= val <= 255):val=None;complete=False
             vals.append(val)
-        head.update(value=vals,length=length,source_views=list(dict.fromkeys(sources)),evidence_refs=self.refs(sources),
+        head.update(value=vals,length=length,source_views=list(dict.fromkeys(sources)),evidence_refs=self.combined_refs(sources,observations),
                     status='valid' if complete and head['status']=='valid' else 'partial',
                     reason=None if complete else 'sequence_partial_or_limited')
         return head
