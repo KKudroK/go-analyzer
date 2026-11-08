@@ -1,6 +1,10 @@
-"""Discover Go 1.26 amd64 moduledata prefixes and validate metadata links."""
-from .models import ModuleCandidate, ModuleData, ModuleScan
-from .parser import parse_moduledata
-from .scanner import scan_moduledata
+"""Legacy facade for runtime_discovery.moduledata."""
+from importlib import import_module as _import_module
 
-__all__ = ['parse_moduledata', 'scan_moduledata', 'ModuleCandidate', 'ModuleData', 'ModuleScan']
+_implementation = _import_module('runtime_discovery.moduledata')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

@@ -7,3 +7,4 @@ dist/
 /tests/
 /docs/
 .DS_Store
+/result/

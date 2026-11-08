@@ -1,7 +1,10 @@
-"""Go pcHeader candidate discovery and restoration."""
-from .models import HeaderCandidate, PCHeader, ScanResult, TableReference
-from .parser import parse_pcheader
-from .scanner import scan_pcheaders
+"""Legacy facade for runtime_discovery.pcheader."""
+from importlib import import_module as _import_module
 
-__all__ = ['PCHeader', 'HeaderCandidate', 'TableReference', 'ScanResult',
-           'parse_pcheader', 'scan_pcheaders']
+_implementation = _import_module('runtime_discovery.pcheader')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

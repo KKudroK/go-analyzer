@@ -1,4 +1,10 @@
-"""Explicit-flow candidates over session-bound static machine data flow."""
-def analyze_taint(*args,**kwargs):
-    from .solve import analyze_taint as run
-    return run(*args,**kwargs)
+"""Legacy facade for reconstruction.taint_analysis."""
+from importlib import import_module as _import_module
+
+_implementation = _import_module('reconstruction.taint_analysis')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

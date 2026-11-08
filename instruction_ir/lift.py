@@ -1,27 +1,6 @@
-"""Lift only validated entry-reachable instructions; keep boundary failures."""
-from code_analysis.models import AdvancedLimit
-from .models import IRFunction
-from .amd64 import lift_instruction
+"""Compatibility alias; implementation lives in reconstruction.instruction_ir.lift."""
+from importlib import import_module as _import_module
+import sys as _sys
 
-
-def lift_function(flow,*,evidence,budget,call_modes=None):
-    result=IRFunction(flow.key,dict(flow.function),evidence.session_token)
-    result.blocks=[b.to_dict() for b in flow.blocks];result.edges=[e.to_dict() for e in flow.edges]
-    selected={pc for b in flow.blocks for pc in b.instructions}
-    result.excluded_instructions=[i.address for i in flow.instructions if i.address not in selected]
-    # Per-function adapter keeps the shared evidence store independent of mutable identity.
-    class BoundEvidence:
-        session_token=evidence.session_token
-        identity=flow.key
-        instruction=staticmethod(evidence.instruction)
-    try:
-        for ins in flow.instructions:
-            if ins.address in selected:result.instructions.append(lift_instruction(ins,evidence=BoundEvidence,
-                budget=budget,call_mode=(call_modes or {}).get(ins.address,'unknown')))
-    except AdvancedLimit as exc:result.status.issues.append(str(exc))
-    result.status.processing=(flow.processing_complete and flow.cfg_closed and bool(selected)
-                              and len(result.instructions)==len(selected) and not result.status.issues)
-    result.status.coverage=bool(result.instructions) and all(i.supported for i in result.instructions)
-    if not flow.cfg_closed:result.status.issues.append('cfg_boundary_incomplete')
-    if not flow.processing_complete:result.status.issues.append('source_instruction_processing_incomplete')
-    return result
+_implementation = _import_module('reconstruction.instruction_ir.lift')
+_sys.modules[__name__] = _implementation

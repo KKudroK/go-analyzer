@@ -1,4 +1,10 @@
-"""Evidence-backed Go-like scalar expressions, with complete machine fallback."""
-def recover_go_pseudocode(*args,**kwargs):
-    from .recovery import recover_go_pseudocode as recover
-    return recover(*args,**kwargs)
+"""Legacy facade for reconstruction.go_pseudocode."""
+from importlib import import_module as _import_module
+
+_implementation = _import_module('reconstruction.go_pseudocode')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

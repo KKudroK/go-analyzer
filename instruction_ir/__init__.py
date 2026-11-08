@@ -1,4 +1,10 @@
-"""Fixed-width, evidence-bearing instruction semantics."""
-from .models import Expr,Effect,IRInstruction,IRFunction
-from .lift import lift_function
-__all__=['Expr','Effect','IRInstruction','IRFunction','lift_function']
+"""Legacy facade for reconstruction.instruction_ir."""
+from importlib import import_module as _import_module
+
+_implementation = _import_module('reconstruction.instruction_ir')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

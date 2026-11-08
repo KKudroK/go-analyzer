@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kkudrok-go"
 version = "0.1.0"
-description = "Read-only PodDump process-memory inputs for Go runtime analysis"
+description = "Layered Go runtime analysis and categorized results from PodDump process memory"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
@@ -14,7 +14,8 @@ dependencies = []
 code = ["capstone>=5.0.9,<6"]
 
 [project.scripts]
-kkudrok-go = "memory_input.__main__:main"
+kkudrok-go = "application.cli:main"
+kkudrok-memory-input = "memory_input.__main__:main"
 kkudrok-pcheader = "pcheader.__main__:main"
 kkudrok-moduledata = "moduledata.__main__:main"
 kkudrok-runtime-metadata = "runtime_metadata.__main__:main"
@@ -27,9 +28,9 @@ kkudrok-control-flow = "control_flow.__main__:main"
 kkudrok-code-analysis = "code_analysis.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*", "runtime_state*", "goroutine_recovery*", "heap_recovery*", "object_context*", "control_flow*", "analysis_scope*", "code_analysis*", "instruction_ir*", "data_flow*", "call_context*", "taint_analysis*", "pseudocode*", "go_pseudocode*"]
+include = ["runtime_discovery*", "runtime_recovery*", "object_linking*", "reconstruction*", "application*", "shared*", "presentation*", "memory_input*", "pcheader*", "moduledata*", "runtime_metadata*", "code_recovery*", "runtime_state*", "goroutine_recovery*", "heap_recovery*", "object_context*", "control_flow*", "analysis_scope*", "code_analysis*", "instruction_ir*", "data_flow*", "call_context*", "taint_analysis*", "pseudocode*", "go_pseudocode*"]
 
 [tool.setuptools.package-data]
-runtime_state = ["profiles/*.json"]
-analysis_scope = ["data/*.json"]
-call_context = ["data/*.json"]
+"shared.runtime_state" = ["profiles/*.json"]
+"application.analysis_scope" = ["data/*.json"]
+"reconstruction.call_context" = ["data/*.json"]
