@@ -12,7 +12,7 @@ class Allocations:
         self.root=root;self.groups=dict(groups);self.counts=Counter(groups.values())
         self.stages={};self.accounts=[];self.events=[]
     def stage(self,name):
-        if name not in ('ir','dataflow','calls','taint','machine','go'):raise ValueError('unknown advanced stage')
+        if name not in ('ir','dataflow','calls','taint','machine','go','observations'):raise ValueError('unknown advanced stage')
         if name not in self.stages:self.stages[name]=Account(self,dict(stage=name))
         return self.stages[name]
     def stopped(self,account,kind,count,limit):
