@@ -73,6 +73,12 @@ def build_snapshot(memory, profile, *, settings=None):
         artifacts['objects']['records'].pop('upstream',None)
         artifacts['objects']['upstream_files']=['runtime.json','heap.json','goroutines.json']
         artifacts['objects']['paths_relative_to']='artifact_directory'
+    from .object_roots import recover_object_roots
+    roots=attempt('object_roots',lambda:recover_object_roots(session,objects)) if hp is not None else None
+    artifacts['object_roots']=dict(status=roots['status'],issues=roots['issues'],records=roots,
+        upstream_files=['objects.json','runtime.json','registers.json'],paths_relative_to='artifact_directory') if roots else dict(
+        status='unavailable',issues=stages.get('object_roots',{}).get('issues',['heap_unavailable']),records={})
+    stages['object_roots']=dict(status=artifacts['object_roots']['status'],issues=artifacts['object_roots']['issues'])
     artifacts['strings']=typed_strings(artifacts['objects'])
     artifacts['mappings']=mappings(memory)
     artifacts['registers']=thread_registers(memory)
@@ -124,6 +130,7 @@ def build_snapshot(memory, profile, *, settings=None):
                         basis='recovered_frame_pc',status=frame.status))
     relations=dict(scope='snapshot_relations; not_execution_history',frame_functions=frame_links,
         frame_value_objects=value_links,
+        object_roots=[] if roots is None else roots['roots'],
         object_edges=[x.to_dict() for x in objects.edges] if objects else [],
         context_links=[x.to_dict() for x in objects.context_links] if objects else [],
         call_observations=[] if advanced is None or advanced.interprocedural is None else advanced.interprocedural.observations)

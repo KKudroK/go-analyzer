@@ -13,6 +13,10 @@ class ObjectLimits:
     max_total_value_bytes: int = 16 * 1024 * 1024
     max_map_directory_entries: int = 4096
     max_map_groups: int = 4096
+    max_roots: int = 20000
+    max_root_words: int = 262144
+    max_root_program_bytes: int = 1048576
+    max_root_matches: int = 100000
 
     def __post_init__(self):
         for name, f in self.__dataclass_fields__.items():
