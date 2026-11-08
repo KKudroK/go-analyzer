@@ -2,6 +2,7 @@
 from memory_input import MemoryReadError
 from shared.runtime_state import BudgetExceeded
 from shared.runtime_state.reader import BudgetMemory
+from shared.runtime_state.profiles import SUPPORTED_GO_VERSIONS,supports_go_version
 from .models import BuildInfoReport,ScopeLimitExceeded
 from .buildinfo_text import parse_modinfo
 
@@ -29,7 +30,7 @@ def decode_blob(memory,address,*,scope_budget):
             if byte<128:return read(value)
         raise ValueError('buildinfo_varint_unterminated')
     version=string().decode('utf-8');framed=string()
-    if not version or len(version)>128 or not version.startswith('go'):
+    if not version or len(version)>128 or not version.startswith(('go','devel ')):
         raise ValueError('invalid_go_version')
     if not framed.startswith(START) or not framed.endswith(END) or len(framed)<33 or framed[-17]!=10:
         raise ValueError('invalid_module_framing')
@@ -40,8 +41,12 @@ def decode_blob(memory,address,*,scope_budget):
                 provenance=provenance.to_dict(),**info)
 
 
-def recover_build_info(memory,*,image_evidence,runtime_budget,scope_budget,supported_version='go1.26.0'):
-    result=BuildInfoReport();wrapped=BudgetMemory(memory,runtime_budget)
+def recover_build_info(memory,*,image_evidence,runtime_budget,scope_budget,supported_version=None):
+    # An explicit caller restriction can narrow the verified family, never widen it.
+    if supported_version is not None and not supports_go_version(supported_version):
+        raise ValueError('unsupported Go version restriction: '+str(supported_version))
+    versions=SUPPORTED_GO_VERSIONS if supported_version is None else (supported_version,)
+    result=BuildInfoReport(supported_versions=list(versions));wrapped=BudgetMemory(memory,runtime_budget)
     # Image-backed ranges first. Remaining captured intervals are a bounded,
     # untrusted fallback; a blob there cannot become main-image module evidence.
     intervals=[]
@@ -103,5 +108,5 @@ def recover_build_info(memory,*,image_evidence,runtime_budget,scope_budget,suppo
     for module in sorted({m for c in result.candidates for m in c['modules']}):
         valid=[c for c in result.candidates if c['status']=='valid' and module in c['modules']]
         if len(valid)>1:result.ambiguous_modules.append(module)
-        if any(c['go_version']!=supported_version for c in valid):result.version_conflicts.append(module)
+        if any(c['go_version'] not in versions for c in valid):result.version_conflicts.append(module)
     return result

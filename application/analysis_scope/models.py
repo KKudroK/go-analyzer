@@ -93,6 +93,7 @@ class BuildInfoReport:
     ambiguous_modules: list = field(default_factory=list)
     version_conflicts: list = field(default_factory=list)
     scan_complete: bool = False
+    supported_versions: list = field(default_factory=list)
 
     def for_module(self,address):
         found=[c for c in self.candidates if c.get('status')=='valid' and address in c.get('modules',[])]
