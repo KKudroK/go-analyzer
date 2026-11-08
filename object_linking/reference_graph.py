@@ -24,6 +24,7 @@ def build_reference_graph(objects,roots,frame_links,*,frame_status='unavailable'
     for name,complete in graph['upstream'].items():
         if not complete:graph['status']='partial';graph['issues'].append('upstream_'+name+'_partial')
     nodes={}
+    view_index={view.id:(i,view) for i,view in enumerate(getattr(objects,'views',()))}
     def node(ident,**fields):
         if ident in nodes:return ident
         if len(nodes)>=max_nodes:raise GraphLimit('reference_nodes_limit')
@@ -35,11 +36,20 @@ def build_reference_graph(objects,roots,frame_links,*,frame_status='unavailable'
     def boundary(address,reason,ref):
         return node('boundary:'+str(len(nodes)),kind='boundary',address=address,extent=1,status='partial',boundary=True,
             label=reason or 'unrecovered_target',value=None,evidence_ref=ref)
+    def ensure_view(key):
+        ident='view:'+key
+        if ident in nodes:return ident
+        i,view=view_index[key];value=view.value
+        preview=value[:256] if isinstance(value,str) else value if value is None or type(value) in (int,float,bool) else None
+        return node(ident,kind='typed_view',address=view.view.address,extent=view.view.extent,status=view.status,boundary=False,
+            label=view.type_name or view.kind or view.id,type_address=view.view.type_address,value=preview,
+            value_status='preview' if isinstance(value,str) and len(value)>256 else 'artifact_reference' if preview is None and value is not None else 'available',
+            evidence_ref=dict(file='objects.json',pointer='/records/views/'+str(i)))
     def link_targets(source,targets,address,*,confidence,path,ref,reason=None):
         found=False
         for target in dict.fromkeys(targets):
-            ident='view:'+target
-            if ident not in nodes:continue
+            if target not in view_index:continue
+            ident=ensure_view(target)
             found=True
             partial=nodes[ident]['status']!='valid' or confidence=='partial'
             edge(source,ident,path=path,relationship='root_reference',confidence='partial' if partial else confidence,
@@ -48,22 +58,8 @@ def build_reference_graph(objects,roots,frame_links,*,frame_status='unavailable'
             dest=boundary(address,reason,ref)
             edge(source,dest,path=path,relationship='root_reference',confidence='partial',status='unresolved',evidence_ref=ref)
     try:
-        for i,view in enumerate(getattr(objects,'views',())):
-            value=view.value
-            preview=value[:256] if isinstance(value,str) else value if value is None or type(value) in (int,float,bool) else None
-            node('view:'+view.id,kind='typed_view',address=view.view.address,extent=view.view.extent,status=view.status,boundary=False,
-                label=view.type_name or view.kind or view.id,type_address=view.view.type_address,value=preview,
-                value_status='preview' if isinstance(value,str) and len(value)>256 else 'artifact_reference' if preview is None and value is not None else 'available',
-                evidence_ref=dict(file='objects.json',pointer='/records/views/'+str(i)))
-        for i,item in enumerate(getattr(objects,'edges',())):
-            source='view:'+item.source
-            if source not in nodes:continue
-            ref=dict(file='objects.json',pointer='/records/edges/'+str(i))
-            target='view:'+item.target if item.target else None
-            if target not in nodes:target=boundary(item.target_address,item.reason,ref)
-            complete=item.status=='resolved' and nodes[source]['status']=='valid' and nodes[target]['status']=='valid'
-            edge(source,target,path=item.path,relationship=item.relationship,basis=item.basis,
-                status=item.status,reason=item.reason,confidence='validated_layout' if complete else 'partial',evidence_ref=ref)
+        # Context roots and their directly referenced views are reserved before
+        # bulk object edges can exhaust the serialized graph budget.
         for i,item in enumerate((roots or {}).get('roots',())):
             ref=dict(file='object_roots.json',pointer='/records/roots/'+str(i));source=item['source'];obj=item.get('object',{})
             ident=node('root:'+item['id'],kind='root',root_kind=item['kind'],address=source.get('address'),extent=8,status=item['status'],
@@ -80,6 +76,16 @@ def build_reference_graph(objects,roots,frame_links,*,frame_status='unavailable'
             partial=item['status'] not in ('valid','typed_view_match','address_only')
             link_targets(ident,item.get('target_views',()),item['target_address'],confidence='partial' if partial else 'validated_layout' if item.get('pointer_proven') else 'candidate',
                 path=item['role'],ref=ref)
+        for key in view_index:ensure_view(key)
+        for i,item in enumerate(getattr(objects,'edges',())):
+            source='view:'+item.source
+            if source not in nodes:continue
+            ref=dict(file='objects.json',pointer='/records/edges/'+str(i))
+            target='view:'+item.target if item.target else None
+            if target not in nodes:target=boundary(item.target_address,item.reason,ref)
+            complete=item.status=='resolved' and nodes[source]['status']=='valid' and nodes[target]['status']=='valid'
+            edge(source,target,path=item.path,relationship=item.relationship,basis=item.basis,
+                status=item.status,reason=item.reason,confidence='validated_layout' if complete else 'partial',evidence_ref=ref)
     except GraphLimit as exc:
         graph['status']='partial';graph['issues'].append(str(exc))
     graph['usage']=dict(conservative_serialized_bytes=used_bytes,max_bytes=max_bytes,max_nodes=max_nodes,max_edges=max_edges)

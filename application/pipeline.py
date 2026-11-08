@@ -8,7 +8,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import hashlib
 from memory_input import ProcessMemory
-from shared.runtime_state import load_profile, BudgetExceeded
+from shared.runtime_state import load_profile, BudgetExceeded, RuntimeLimits
 from shared.analysis import AdvancedLimit
 from reconstruction.code_recovery.disassemble import DecoderUnavailable
 from reconstruction.control_flow.models import GraphLimitExceeded
@@ -25,7 +25,10 @@ EXPECTED_FAILURES=(ValueError,OSError,BudgetExceeded,AdvancedLimit,GraphLimitExc
 
 
 def build_snapshot(memory, profile, *, settings=None):
-    settings=replace(settings or AnalysisSettings(pseudocode_style='go'), observe_cached_runtime=True, allocate_advanced_budget=True)
+    settings=settings or AnalysisSettings(pseudocode_style='go')
+    settings=replace(settings, observe_cached_runtime=True, allocate_advanced_budget=True,
+        meter_runtime_io=settings.runtime_limits==RuntimeLimits(),
+        reserve_resource_objects=settings.object_limits is None)
     if settings.scope_request != ScopeRequest() or settings.with_objects or settings.with_goroutines:
         raise ValueError('default pipeline requires all-function scope and separate observation stages')
     if settings.pseudocode_style!='go':raise ValueError('default pipeline requires Go-like presentation')
