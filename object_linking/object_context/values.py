@@ -146,6 +146,10 @@ def decode_value(memory, view, *, types, allocations, profile, budget, work):
                       basis='typed_pointer_field' if target else 'untyped_pointer', work=work)
                 if kind == 'ptr' and target is None:
                     record.issue('pointer_type_unresolved')
+        elif kind == 'map':
+            from .maps import decode_map
+            decode_map(memory, view, types=types, allocations=allocations,
+                       profile=profile, budget=budget, work=work, record=record)
         elif kind == 'func':
             from .functions import decode_function_value
             return decode_function_value(memory,view,types=types,allocations=allocations,

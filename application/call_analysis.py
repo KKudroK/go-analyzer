@@ -50,7 +50,7 @@ def runtime_models(session,flow):
 
 def analyze_calls(session,ir_reports,flow):
     from object_linking.object_context import recover_object_context
-    catalog=session.get_catalog();work=session.advanced_budget;objects=None;goroutines=None
+    catalog=session.get_catalog();work=session.advanced_budget.stage('calls');objects=None;goroutines=None
     if session.settings.with_objects:
         objects=recover_object_context(session.memory,profile=session.profile,session=session)
         goroutines=session.get_goroutines()

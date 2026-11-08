@@ -34,10 +34,15 @@ def connect(function, ir, df, machine, index, *, budget):
     status=StageStatus(processing=False,coverage=False,convergence=df.status.convergence)
     result=dict(status=status.to_dict(),effects=[],edges=[],unprocessed_effects=total,
                 unprocessed_edges=len(ir.edges),unmapped_witnesses=[],
+                annotation_index=dict(status='partial' if index.issue else 'complete',
+                    issues=[index.issue] if index.issue else [],
+                    missing_annotations_are_not_absence=index.issue is not None),
                 relation='static_provenance_not_execution_trace')
     function.source_map=result
+    # Shared call/taint annotations are optional to local instruction/SSA
+    # provenance. Keep its links even when the annotation index is incomplete.
+    if index.issue:status.issues.append('annotation_index_incomplete:'+index.issue)
     try:
-        if index.issue:raise AdvancedLimit(index.issue)
         nodes={n.id:n for n in function.nodes};byblock=defaultdict(list);by_pc=defaultdict(list)
         producer=defaultdict(set);pc_evidence={i.pc:i.evidence for i in ir.instructions}
         for n in function.nodes:

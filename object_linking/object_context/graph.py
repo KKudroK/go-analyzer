@@ -46,10 +46,14 @@ def build_graph(memory, seeds, *, types, allocations, profile, budget, work):
             except ObjectLimit as exc:
                 edge.status, edge.reason = 'limited', str(exc)
                 record.issue(str(exc))
+    from .maps import link_map_values
+    incomplete = link_map_values(records, edges)
     for edge in edges:
         if edge.target:
             target = records.get(edge.target)
-            edge.status = 'resolved' if target and target.status == 'valid' else 'partial'
+            descendants_partial = edge.relationship in ('map_key', 'map_element') and edge.target in incomplete
+            edge.status = 'resolved' if target and target.status == 'valid' and not descendants_partial else 'partial'
             if edge.status == 'partial':
-                edge.reason = 'target_value_' + (target.status if target else 'unavailable')
+                edge.reason = ('target_descendants_partial' if target and target.status == 'valid' and descendants_partial
+                               else 'target_value_' + (target.status if target else 'unavailable'))
     return list(records.values()), edges

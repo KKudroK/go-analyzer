@@ -278,6 +278,106 @@
           "size": 8
         }
       }
+    },
+    "map": {
+      "fields": {
+        "clearSeq": {
+          "offset": 40,
+          "size": 8,
+          "type": "uint64"
+        },
+        "dirLen": {
+          "offset": 24,
+          "size": 8,
+          "type": "int"
+        },
+        "dirPtr": {
+          "offset": 16,
+          "size": 8,
+          "type": "*void"
+        },
+        "globalDepth": {
+          "offset": 32,
+          "size": 1,
+          "type": "uint8"
+        },
+        "globalShift": {
+          "offset": 33,
+          "size": 1,
+          "type": "uint8"
+        },
+        "seed": {
+          "offset": 8,
+          "size": 8,
+          "type": "uintptr"
+        },
+        "tombstonePossible": {
+          "offset": 35,
+          "size": 1,
+          "type": "bool"
+        },
+        "used": {
+          "offset": 0,
+          "size": 8,
+          "type": "uint64"
+        },
+        "writing": {
+          "offset": 34,
+          "size": 1,
+          "type": "uint8"
+        }
+      },
+      "size": 48
+    },
+    "map_table": {
+      "fields": {
+        "capacity": {
+          "offset": 2,
+          "size": 2,
+          "type": "uint16"
+        },
+        "groups": {
+          "offset": 16,
+          "size": 16,
+          "type": "internal/runtime/maps.groupsReference"
+        },
+        "growthLeft": {
+          "offset": 4,
+          "size": 2,
+          "type": "uint16"
+        },
+        "index": {
+          "offset": 8,
+          "size": 8,
+          "type": "int"
+        },
+        "localDepth": {
+          "offset": 6,
+          "size": 1,
+          "type": "uint8"
+        },
+        "used": {
+          "offset": 0,
+          "size": 2,
+          "type": "uint16"
+        }
+      },
+      "size": 32
+    },
+    "map_groups": {
+      "fields": {
+        "data": {
+          "offset": 0,
+          "size": 8,
+          "type": "*void"
+        },
+        "lengthMask": {
+          "offset": 8,
+          "size": 8,
+          "type": "uint64"
+        }
+      },
+      "size": 16
     }
   },
   "constants": {
@@ -479,7 +579,17 @@
       7,
       4
     ],
-    "tflag_direct_iface": 32
+    "tflag_direct_iface": 32,
+    "swiss_map": {
+      "group_slots": 8,
+      "control_bytes": 8,
+      "empty": 128,
+      "deleted": 254,
+      "indirect_key": 4,
+      "indirect_element": 8,
+      "max_inline_bytes": 128,
+      "max_table_capacity": 1024
+    }
   },
   "evidence": {
     "compiler": "go1.26.0",
@@ -529,6 +639,18 @@
         "internal/abi/iface.go": "a4d66e19e604838666eba4c6c71734eb5485d10983d386f9e0eef48edd71ebbf",
         "runtime/runtime2.go": "1aae37f643d6092ab3911ae5bf95b14941e88efc2c17609bb1db29f6c70841dd",
         "runtime/iface.go": "3b4fe9c60e47cedac3dc34ed87adf8e8af5b7275510e876c2e77801b05d25cd7"
+      }
+    },
+    "object_maps": {
+      "go_version": "go1.26.0",
+      "machine": "EM_X86_64",
+      "layout_basis": "independent optimized Linux/amd64 ELF DWARF",
+      "sources": {
+        "internal/runtime/maps/map.go": "cec1f588f261caf8fe4a9b310fae11abcc162d5c975be21d243f9ce727151432",
+        "internal/runtime/maps/table.go": "d15567aa1735a8221599af3b11f857292a7b270daaa2820ff4e8053d4f172112",
+        "internal/runtime/maps/group.go": "cd99fe64dc1c3aa3a80516a070e6826afc424ddb11e883cd9dd761a2d5570aef",
+        "internal/abi/map.go": "e3b5f05fab86b2002ea4884f998e32b84093e8569bc68d9976d59faa1e80c554",
+        "cmd/compile/internal/reflectdata/map.go": "7427d5deaa4faa5a981f61a9e0fba32d77c05175744d299db74cc47c2b92557f"
       }
     }
   }

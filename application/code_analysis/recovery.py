@@ -25,10 +25,15 @@ def analyze_code(memory,*,profile,stage='dataflow',scope_request=None,module_add
     if stage in ('ir','dataflow','calls') and session.settings.taint_policy_json is not None:raise ValueError('taint policy requires taint or pseudocode stage')
     def recover():
         flow=recover_control_flow(memory,profile=profile,session=session)
-        lifted=session.memo('instruction_ir',lambda:[lift_function(f,evidence=session.evidence,budget=session.advanced_budget)
-                                                    for f in flow.functions])
+        functions=flow.functions
+        if session.settings.allocate_advanced_budget:
+            from application.analysis_scheduling import schedule_functions
+            functions=schedule_functions(session,functions)
+        ir_budget=session.advanced_budget.stage('ir')
+        lifted=session.memo('instruction_ir',lambda:[lift_function(f,evidence=session.evidence,budget=ir_budget.for_function(f.key))
+                                                    for f in functions])
         # Phase 1 does not guess a callee's convention from its name or entry address.
-        data=session.memo('data_flow',lambda:[analyze_function(ir,budget=session.advanced_budget) for ir in lifted]) if stage=='dataflow' else [None]*len(lifted)
+        data=session.memo('data_flow',lambda:[analyze_function(ir,budget=session.advanced_budget.stage('dataflow').for_function(ir.identity)) for ir in lifted]) if stage=='dataflow' else [None]*len(lifted)
         calls=None
         if stage in ('calls','taint','pseudocode'):
             from application.call_analysis import analyze_calls
@@ -38,16 +43,16 @@ def analyze_code(memory,*,profile,stage='dataflow',scope_request=None,module_add
         if stage in ('taint','pseudocode') and session.settings.taint_policy_json is not None:
             from reconstruction.taint_analysis import analyze_taint
             taint=session.memo('taint',lambda:analyze_taint(lifted,calls.dataflow_reports,calls,json.loads(session.settings.taint_policy_json),
-                budget=session.advanced_budget,catalog=session.get_catalog(),evidence=session.evidence.records))
+                budget=session.advanced_budget.stage('taint'),catalog=session.get_catalog(),evidence=session.evidence.records))
         if stage=='pseudocode':
             from reconstruction.pseudocode import recover_pseudocode
-            pseudo=session.memo('pseudocode',lambda:recover_pseudocode(lifted,calls.dataflow_reports,calls,taint,budget=session.advanced_budget))
+            pseudo=session.memo('pseudocode',lambda:recover_pseudocode(lifted,calls.dataflow_reports,calls,taint,budget=session.advanced_budget.stage('machine')))
             if session.settings.pseudocode_style=='go':
                 from application.go_pseudocode_recovery import recover_go_pseudocode
                 from reconstruction.go_pseudocode.types import TypeContext
                 types=session.memo('go_type_context',lambda:TypeContext.from_session(session))
                 go=session.memo('go_pseudocode',lambda:recover_go_pseudocode(lifted,calls.dataflow_reports,calls,
-                    taint=taint,type_index=types,machine=pseudo,budget=session.advanced_budget))
+                    taint=taint,type_index=types,machine=pseudo,budget=session.advanced_budget.stage('go')))
         source=flow.to_dict()
         source={k:source[k] for k in ('completion','discovery','sources','analysis_scope','calls','observations',
                                       'goroutines','unmatched_selectors','unprocessed_functions','issues')}
