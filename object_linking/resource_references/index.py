@@ -4,6 +4,7 @@ No address is reread, padded, or interpreted using guessed structure offsets.
 Completion describes the supplied recovered views, never an OS resource census.
 """
 from collections import defaultdict
+import json
 
 
 class ViewIndex:
@@ -143,8 +144,14 @@ class ViewIndex:
         limited=len(records)>self.max_records
         issues=list(self.issues)
         if limited:issues.append('semantic_record_limit')
+        kept=[];size=0
+        for row in records[:self.max_records]:
+            amount=len(json.dumps(row,ensure_ascii=True).encode())*2
+            if size+amount>16*1024*1024:
+                issues.append('semantic_output_bytes_limit');break
+            size+=amount;kept.append(row)
         if self.status != 'complete':issues.append('upstream_objects_'+self.status)
         status='complete' if not issues and all(r['status']=='valid' for r in records) else 'partial'
         if self.status=='unavailable' and not records:status='unavailable'
-        return dict(status=status,records=records[:self.max_records],issues=issues,scope=scope,
+        return dict(status=status,records=kept,issues=issues,scope=scope,
                     census_complete=False,usage=dict(steps=self.steps,max_steps=self.max_steps,max_records=self.max_records))

@@ -86,7 +86,10 @@ def build_snapshot(memory, profile, *, settings=None):
     artifacts.update(recover_resources(artifacts))
     for name in ('files','sockets','processes','ipc'):
         stages[name]=dict(status=artifacts[name]['status'],issues=artifacts[name]['issues'])
-    for name in ('network','sensitive','kernel','kubernetes'):
+    from .resource_references import recover_network
+    artifacts['network']=recover_network(artifacts)
+    stages['network']=dict(status=artifacts['network']['status'],issues=artifacts['network']['issues'])
+    for name in ('sensitive','kernel','kubernetes'):
         artifacts[name]=dict(status='not_implemented',issues=['semantic_extractor_not_implemented'],records=[])
     if flow is not None:
         advanced=attempt('ir',lambda:analyze_code(memory,profile=profile,session=session,stage='ir'))
@@ -164,7 +167,7 @@ def build_snapshot(memory, profile, *, settings=None):
         scope='all_discovered_functions',settings=asdict(settings),created_at=datetime.now(timezone.utc).isoformat(),
         source_reconstruction=False,snapshot_is_execution_history=False),
         summary=dict(complete=complete,stages=stages,issues=[],usage=dict(runtime=session.runtime_budget.summary(),advanced=session.advanced_budget.summary()),
-            extensions={k:'not_implemented' for k in ('network','sensitive','kernel','kubernetes')},taint='not_requested_without_policy'),
+            extensions=dict(network=artifacts['network']['status'],sensitive='deferred',kernel='not_implemented',kubernetes='not_implemented'),taint='not_requested_without_policy'),
         catalog=entries,flow=flow_dict,advanced=advanced_dict,artifacts=artifacts,relations=relations,evidence=evidence)
 
 

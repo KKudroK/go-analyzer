@@ -18,3 +18,9 @@ def recover_commands(artifacts, flow):
     from object_linking.resource_references.commands import extract_commands
     index=ViewIndex(artifacts.get('objects'),(artifacts.get('runtime',{}).get('records') or {}).get('types',[]))
     return extract_commands(index,flow or {},artifacts.get('goroutines',{}))
+
+
+def recover_network(artifacts):
+    from object_linking.resource_references.network import extract_network
+    index=ViewIndex(artifacts.get('objects'),(artifacts.get('runtime',{}).get('records') or {}).get('types',[]))
+    return extract_network(index)
