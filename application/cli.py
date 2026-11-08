@@ -1,15 +1,19 @@
 """Default command: analyze discovered functions and save categorized results."""
+import argparse
 import json
 import sys
-from pathlib import Path
-from presentation.runtime_cli import ArgumentParser
 from .pipeline import analyze_dump
 
 
+class ArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError(message)
+
+
 def main(argv=None):
-    parser=ArgumentParser(description='Analyze a PodDump core and save categorized function and artifact results')
-    parser.add_argument('--core',required=True)
-    parser.add_argument('--manifest',required=True)
+    parser=ArgumentParser(prog='kkudrok-go', description='Analyze a PodDump core and save categorized function and artifact results')
+    parser.add_argument('core',metavar='dump.core',help='PodDump ELF core file')
+    parser.add_argument('manifest',metavar='manifest.json',help='matching PodDump manifest file')
     parser.add_argument('--profile',default='go1.26.0-linux-amd64')
     parser.add_argument('--output',default='result',help='result root directory (default: result)')
     try:

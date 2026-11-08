@@ -1,7 +1,7 @@
 """IR and local dependencies over one cached core/manifest analysis session."""
 from dataclasses import replace
 from application.session import AnalysisSession,AnalysisSettings
-from reconstruction.control_flow import recover_control_flow
+from application.control_flow_recovery import recover_control_flow
 from reconstruction.instruction_ir import lift_function
 from reconstruction.data_flow import analyze_function
 from .models import AdvancedReport
