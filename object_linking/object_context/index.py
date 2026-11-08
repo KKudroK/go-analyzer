@@ -1,5 +1,6 @@
 """Address lookup must not turn a rounded allocation into a logical object."""
 from bisect import bisect_left
+from itertools import accumulate
 from .models import TypedView
 
 
@@ -7,19 +8,12 @@ class AllocationIndex:
     def __init__(self, heap_report):
         self.slots = sorted(heap_report.slots, key=lambda s: s.allocation_base)
         self.starts = [s.allocation_base for s in self.slots]
-        self.ends = []
-        end = 0
-        for s in self.slots:
-            end = max(end, s.allocation_base + s.allocation_size)
-            self.ends.append(end)
+        self.ends = list(accumulate((max(0, s.allocation_base + s.allocation_size)
+                                     for s in self.slots), max))
         spans = sorted((s.start, s.end) for s in heap_report.spans
                        if s.start is not None and s.end is not None and s.state == 'inuse')
-        self.span_starts, self.span_ends = [], []
-        end = 0
-        for start, stop in spans:
-            self.span_starts.append(start)
-            end = max(end, stop)
-            self.span_ends.append(end)
+        self.span_starts = [start for start, _ in spans]
+        self.span_ends = list(accumulate((max(0, stop) for _, stop in spans), max))
 
     def locate_target(self, address, size=0):
         if address < 0 or size < 0 or address >= 1 << 64 or address + size > 1 << 64:

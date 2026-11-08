@@ -1,17 +1,15 @@
 """A decoded target cannot turn a coincidental stack integer into a pointer."""
 from bisect import bisect_right
+from itertools import accumulate
 from .models import ContextReference, ObjectLimit
 
 
 def link_contexts(goroutine_report, heap_report, candidates, graph, *, allocations, work):
     views, edges = graph
     ordered = sorted(views, key=lambda r: r.view.address)
-    starts, ends = [], []
-    end = 0
-    for record in ordered:
-        starts.append(record.view.address)
-        end = max(end, record.view.address + max(record.view.extent, 1))
-        ends.append(end)
+    starts = [record.view.address for record in ordered]
+    ends = list(accumulate((max(0, record.view.address + max(record.view.extent, 1))
+                             for record in ordered), max))
     frames = {(g.address, f.index): (g, f) for g in goroutine_report.goroutines for f in g.frames}
     result = []
     for c in candidates:

@@ -1,5 +1,5 @@
 """JSON CLI for Go 1.26 static function and type metadata."""
-import argparse
+from presentation.runtime_cli import ArgumentParser
 import json
 import sys
 
@@ -23,11 +23,6 @@ def query_modules(reports, pc, discovery_complete):
     result['discovery_complete'] = discovery_complete
     result['pc_kind'] = 'instruction_pc; no_return_address_adjustment'
     return result
-
-
-class ArgumentParser(argparse.ArgumentParser):
-    def error(self, message):
-        raise ValueError(message)
 
 
 def main(argv=None):

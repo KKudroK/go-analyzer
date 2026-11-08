@@ -4,7 +4,7 @@ from runtime_recovery.runtime_metadata import Limits, recover_functions, recover
 from runtime_recovery.runtime_metadata.functions import function_candidate_usable
 from shared.runtime_state import RuntimeBudget, RuntimeLimits, BudgetExceeded
 from runtime_recovery.session import check_target
-from shared.runtime_state.reader import BudgetMemory
+from shared.runtime_state.reader import BudgetMemory, ScanMemory
 from reconstruction.code_recovery import CodeLimits, CodeBudget, CapstoneDecoder, extract_function_bytes, decode_function_bytes
 from reconstruction.code_recovery.models import FunctionCode
 from runtime_recovery.runtime_metadata.ranges import ambiguous_function_ranges
@@ -14,12 +14,6 @@ from reconstruction.control_flow.instructions import DetailDecoder, structure_in
 from reconstruction.control_flow.cfg import build_cfg
 from reconstruction.control_flow.calls import FunctionIndex, resolve_calls
 from reconstruction.control_flow.observations import attach_contexts
-
-
-class ScanMemory(BudgetMemory):
-    def read_partial(self, address, size):
-        self.budget.take('scan_bytes', size)
-        return super().read_partial(address, size)
 
 
 def recover_control_flow(memory, module_addresses=None, *, profile, function_names=None,

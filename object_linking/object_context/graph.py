@@ -46,6 +46,12 @@ def build_graph(memory, seeds, *, types, allocations, profile, budget, work):
             except ObjectLimit as exc:
                 edge.status, edge.reason = 'limited', str(exc)
                 record.issue(str(exc))
+    finalize_edges(records,edges)
+    return list(records.values()), edges
+
+
+def finalize_edges(records, edges):
+    """Resolve against the final view set, including independently found aliases."""
     from .maps import link_map_values
     incomplete = link_map_values(records, edges)
     for edge in edges:
@@ -53,7 +59,7 @@ def build_graph(memory, seeds, *, types, allocations, profile, budget, work):
             target = records.get(edge.target)
             descendants_partial = edge.relationship in ('map_key', 'map_element') and edge.target in incomplete
             edge.status = 'resolved' if target and target.status == 'valid' and not descendants_partial else 'partial'
+            edge.reason = None
             if edge.status == 'partial':
                 edge.reason = ('target_descendants_partial' if target and target.status == 'valid' and descendants_partial
                                else 'target_value_' + (target.status if target else 'unavailable'))
-    return list(records.values()), edges

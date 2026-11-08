@@ -3,16 +3,10 @@ from runtime_discovery.moduledata import parse_moduledata, scan_moduledata
 from runtime_recovery.runtime_metadata import Limits, recover_functions, recover_pc_metadata
 from runtime_recovery.runtime_metadata.functions import function_candidate_usable
 from shared.runtime_state import BudgetExceeded
-from shared.runtime_state.reader import BudgetMemory
+from shared.runtime_state.reader import BudgetMemory, ScanMemory
 from runtime_recovery.session import check_target
 from runtime_recovery.runtime_metadata.ranges import ambiguous_function_ranges
 from .models import CatalogEntry, FunctionCatalog
-
-
-class ScanMemory(BudgetMemory):
-    def read_partial(self,address,size):
-        self.budget.take('scan_bytes',size)
-        return super().read_partial(address,size)
 
 
 def recover_catalog(memory,module_addresses=None,*,profile,runtime_budget,metadata_limits=None):

@@ -1,7 +1,7 @@
 """Adapters to existing metadata with one shared command work budget."""
 from runtime_discovery.moduledata import parse_moduledata,scan_moduledata
 from runtime_recovery.runtime_metadata import recover_functions,recover_pc_metadata,lookup_pcs
-from shared.runtime_state.reader import BudgetMemory
+from shared.runtime_state.reader import BudgetMemory, ScanMemory
 
 def check_target(memory,profile):
     if memory.architecture!=profile.architecture:raise ValueError('memory architecture differs from runtime profile')
@@ -11,10 +11,6 @@ def get_modules(memory,addresses,*,budget):
     if addresses is not None:
         return [parse_moduledata(wrapped,a) for a in dict.fromkeys(addresses)],True
     # Legacy scanner has its own bounded chunks; every read also consumes the shared scan budget.
-    class ScanMemory(BudgetMemory):
-        def read_partial(self,address,size):
-            self.budget.take('scan_bytes',size)
-            return super().read_partial(address,size)
     result=scan_moduledata(ScanMemory(memory,budget),max_candidates=budget.limits.max_candidates,
                           max_pcheader_candidates=budget.limits.max_candidates)
     return [c for c in result.candidates if c.status!='invalid'],result.scan_complete

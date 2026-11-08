@@ -22,6 +22,7 @@ def _recover_object_context(memory, module_addresses=None, *, profile, limits=No
                                                  capture_complete=memory.capture_complete))
     result.completion = dict(modules=False, heap=False, types=False, goroutines=False,
                              values=False, graph=False, contexts=False)
+    resource_usage=None
     result.scope = dict(roots='direct_allocation_types_and_stack_address_candidates',
                         pointer_maps='not_decoded', variable_roles='unknown',
                         registers='not_used_as_roots', unknown_type_slots=0,
@@ -56,6 +57,11 @@ def _recover_object_context(memory, module_addresses=None, *, profile, limits=No
         result.scope['typed_seeds'] = [v.key for v in seeds]
         result.views, result.edges = build_graph(memory, seeds, types=type_index,
             allocations=allocations, profile=profile, budget=budget, work=work)
+        if session and session.settings.reserve_resource_objects:
+            from object_linking.resource_references.recovery import recover_resource_graph
+            result.views,result.edges,resource_usage=recover_resource_graph(memory,result.views,result.edges,
+                seeds=seeds,types=type_index,allocations=allocations,profile=profile,budget=budget)
+            result.scope['resource_objects']=resource_usage
         candidates = match_stack_references(memory, gs, hp, profile=profile, budget=budget)
         result.scope['stack_address_candidates'] = len(candidates)
         result.context_links = link_contexts(gs, hp, candidates, (result.views, result.edges),
@@ -69,6 +75,7 @@ def _recover_object_context(memory, module_addresses=None, *, profile, limits=No
     except BudgetExceeded as exc:
         result.issues.append(str(exc))
     result.usage = dict(runtime=budget.summary(), objects=work.summary())
+    if resource_usage is not None:result.usage['resource_objects']=resource_usage['usage']
     return result
 
 

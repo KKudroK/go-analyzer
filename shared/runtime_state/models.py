@@ -46,17 +46,25 @@ class RuntimeBudget:
     limits: RuntimeLimits = field(default_factory=RuntimeLimits)
     used: dict = field(default_factory=dict)
     stops: list = field(default_factory=list)
+    metered_kinds: frozenset = field(default_factory=frozenset)
+
+    def __post_init__(self):
+        self.metered_kinds=frozenset(self.metered_kinds)
+        if not self.metered_kinds <= {'read_bytes','scan_bytes'}:
+            raise ValueError('only cumulative input I/O may be metered without a stop')
 
     def take(self,kind,count=1):
         if type(count) is not int or count<0: raise ValueError('negative work')
-        if self.used.get(kind,0)+count>getattr(self.limits,'max_'+kind):
+        limit=getattr(self.limits,'max_'+kind)
+        if kind not in self.metered_kinds and self.used.get(kind,0)+count>limit:
             reason=kind+'_limit'
             if reason not in self.stops:self.stops.append(reason)
             raise BudgetExceeded(kind)
         self.used[kind]=self.used.get(kind,0)+count
 
     def summary(self):
-        return dict(used=dict(self.used),limits=asdict(self.limits),stops=list(self.stops))
+        return dict(used=dict(self.used),limits=asdict(self.limits),stops=list(self.stops),
+                    metered_kinds=sorted(self.metered_kinds))
 
 @dataclass
 class SliceCandidate:

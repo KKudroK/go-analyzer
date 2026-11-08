@@ -1,16 +1,10 @@
 """Discover standard Go 1.26-profile pcHeaders; output recovery evidence as JSON."""
-import argparse
+from presentation.runtime_cli import ArgumentParser as _ArgumentParser
 import json
 import sys
 
 from memory_input import ProcessMemory
 from runtime_discovery.pcheader import parse_pcheader, scan_pcheaders
-
-
-class _ArgumentParser(argparse.ArgumentParser):
-    def error(self, message):
-        # Exit 2 is reserved for an unsuccessful/incomplete analysis result.
-        raise ValueError(message)
 
 
 def main(argv=None):

@@ -16,6 +16,7 @@ class ViewIndex:
         self.issues = []
         self.max_steps, self.max_records, self.steps = max_steps, max_records, 0
         self.views, self.positions, self.types = {}, {}, {}
+        self.names = defaultdict(list)
         self.edges = defaultdict(list)
         self.path_edges = defaultdict(list)
         self.reference_edges = defaultdict(list)
@@ -28,6 +29,7 @@ class ViewIndex:
                 self.views[key] = None;self.issues.append('duplicate_view');continue
             self.views[key] = view
             self.positions[key] = i
+            self.names[view.get('type_name')].append(key)
         for i, edge in enumerate(records.get('edges', ())):
             if i >= 100000:
                 self.issues.append('semantic_edge_limit');break
@@ -59,8 +61,9 @@ class ViewIndex:
         return not actual or actual == package
 
     def named(self, name, package):
-        for view in self.views.values():
+        for key in self.names.get(name,()):
             if not self.take():break
+            view=self.views.get(key)
             if self.matches(view, name, package):yield view
 
     def package_confirmed(self, view, package):

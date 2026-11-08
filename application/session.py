@@ -32,6 +32,8 @@ class AnalysisSettings:
     fallback: bool = False
     observe_cached_runtime: bool = False
     allocate_advanced_budget: bool = False
+    meter_runtime_io: bool = False
+    reserve_resource_objects: bool = False
     def __post_init__(self):
         if self.pseudocode_style not in ('machine','go'):raise ValueError('invalid pseudocode style')
         if self.module_addresses is not None:
@@ -51,6 +53,8 @@ class AnalysisSettings:
             policy=json.loads(self.taint_policy_json);validate_policy(policy)
             object.__setattr__(self,'taint_policy_json',json.dumps(policy,sort_keys=True,separators=(',',':')))
         if type(self.allocate_advanced_budget) is not bool:raise ValueError('invalid advanced allocation flag')
+        if type(self.meter_runtime_io) is not bool or type(self.reserve_resource_objects) is not bool:
+            raise ValueError('invalid runtime recovery allocation flag')
         if type(self.observe_cached_runtime) is not bool:raise ValueError('invalid cached runtime observation flag')
         if type(self.with_objects) is not bool:raise ValueError('invalid object observation flag')
         if self.with_objects:object.__setattr__(self,'with_goroutines',True)
@@ -62,7 +66,9 @@ class AnalysisSession:
         check_target(memory,profile)
         if profile.id!='go1.26.0-linux-amd64':raise ValueError('unsupported analysis profile')
         self.memory=memory;self.profile=profile;self._settings=settings or AnalysisSettings();self.token=uuid4().hex
-        self.runtime_budget=RuntimeBudget(self.settings.runtime_limits);self.code_budget=CodeBudget(self.settings.code_limits)
+        self.runtime_budget=RuntimeBudget(self.settings.runtime_limits,
+            metered_kinds=frozenset(('read_bytes','scan_bytes')) if self.settings.meter_runtime_io else frozenset())
+        self.code_budget=CodeBudget(self.settings.code_limits)
         self.graph_budget=GraphBudget(self.settings.graph_limits);self.scope_budget=ScopeBudget(self.settings.scope_limits)
         self.advanced_budget=AdvancedBudget(self.settings.advanced_limits);self.evidence=EvidenceStore(self.token)
         self._cache={};self._failures={};self._object_work=None
