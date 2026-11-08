@@ -82,6 +82,10 @@ def build_snapshot(memory, profile, *, settings=None):
     artifacts['strings']=typed_strings(artifacts['objects'])
     artifacts['mappings']=mappings(memory)
     artifacts['registers']=thread_registers(memory)
+    from .resource_references import recover_resources
+    artifacts.update(recover_resources(artifacts))
+    for name in ('files',):
+        stages[name]=dict(status=artifacts[name]['status'],issues=artifacts[name]['issues'])
     for name in ('network','sensitive','kernel','kubernetes'):
         artifacts[name]=dict(status='not_implemented',issues=['semantic_extractor_not_implemented'],records=[])
     if flow is not None:
