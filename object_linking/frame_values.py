@@ -4,6 +4,7 @@ Target evidence never supplies a source variable type or proves that an arbitrar
 machine word is a pointer. No memory reads or graph expansion happen here.
 """
 from bisect import bisect_right
+from itertools import accumulate
 from shared.analysis import AdvancedLimit
 
 
@@ -12,12 +13,10 @@ class ObjectObservationIndex:
         self.lookup, self.budget = lookup, budget
         self.views = sorted((v for v in views if v.status in ('valid', 'partial', 'unsupported')),
                             key=lambda v: (v.view.address, v.id))
-        self.starts, self.ends, self.paths = [], [], {}
-        end = 0
-        for v in self.views:
-            self.starts.append(v.view.address)
-            end = max(end, v.view.address + max(v.view.extent, 1))
-            self.ends.append(end)
+        self.starts = [v.view.address for v in self.views]
+        self.ends = list(accumulate((max(0, v.view.address + max(v.view.extent, 1))
+                                     for v in self.views), max))
+        self.paths = {}
         for edge in edges:
             if edge.target and edge.relationship in ('field', 'element'):
                 self.paths.setdefault(edge.target, []).append(dict(parent_view=edge.source,

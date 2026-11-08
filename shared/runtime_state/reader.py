@@ -41,3 +41,9 @@ class BudgetMemory:
         r=self.read_partial(address,size)
         if not r.complete:raise MemoryReadError(r)
         return b''.join(f.data for f in r.fragments)
+
+
+class ScanMemory(BudgetMemory):
+    def read_partial(self, address, size):
+        self.budget.take('scan_bytes', size)
+        return super().read_partial(address, size)

@@ -1,5 +1,5 @@
 """Readable assembly or JSON evidence for captured Go function code."""
-import argparse
+from presentation.runtime_cli import ArgumentParser
 import json
 import sys
 
@@ -10,11 +10,6 @@ from runtime_recovery.runtime_metadata.functions import function_candidate_usabl
 from reconstruction.code_recovery.models import CodeLimits
 from reconstruction.code_recovery.disassemble import DecoderUnavailable
 from reconstruction.code_recovery.recovery import recover_modules
-
-
-class ArgumentParser(argparse.ArgumentParser):
-    def error(self, message):
-        raise ValueError(message)
 
 
 def _write_text(reports, stream):

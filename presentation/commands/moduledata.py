@@ -1,15 +1,10 @@
 """Go 1.26 moduledata prefix recovery and link validation as JSON."""
-import argparse
+from presentation.runtime_cli import ArgumentParser as _ArgumentParser
 import json
 import sys
 
 from memory_input import ProcessMemory
 from runtime_discovery.moduledata import parse_moduledata, scan_moduledata
-
-
-class _ArgumentParser(argparse.ArgumentParser):
-    def error(self, message):
-        raise ValueError(message)
 
 
 def main(argv=None):
