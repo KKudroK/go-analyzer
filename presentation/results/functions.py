@@ -29,6 +29,11 @@ def export_functions(root, snapshot):
     for category in CATEGORIES:
         (root / 'functions' / category).mkdir(parents=True)
     rows = []
+    artifact_links={}
+    for i,link in enumerate(snapshot.get('relations',{}).get('artifact_contexts',())):
+        ident=link.get('function_id')
+        if ident:artifact_links.setdefault(ident,[]).append(dict(artifact_id=link['artifact_id'],category=link['category'],
+            basis=link['basis'],confidence=link['confidence'],file='../../../relations.json',pointer='/artifact_contexts/'+str(i)))
     for key, entry in sorted(catalog.items()):
         identity = list(key)
         ident = function_id(identity)
@@ -80,7 +85,8 @@ def export_functions(root, snapshot):
                       code_status=code_status, pseudocode_status=pseudo_status, files=files,
                       unprocessed=omitted)
         json_file(folder / 'metadata.json', dict(**record, function=fn, classification=classification,
-                  source_paths=entry.get('source_paths', []), entry_source=entry.get('entry_source', {})))
+                  source_paths=entry.get('source_paths', []), entry_source=entry.get('entry_source', {}),
+                  artifact_contexts=artifact_links.get(ident,[])))
         rows.append(record)
         counts = by_category[category]
         counts['discovered'] += 1

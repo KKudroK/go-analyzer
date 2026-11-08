@@ -82,8 +82,16 @@ def build_snapshot(memory, profile, *, settings=None):
     artifacts['strings']=typed_strings(artifacts['objects'])
     artifacts['mappings']=mappings(memory)
     artifacts['registers']=thread_registers(memory)
-    for name in ('network','sensitive','kernel','kubernetes'):
+    from .resource_references import recover_resources
+    artifacts.update(recover_resources(artifacts))
+    for name in ('files','sockets','processes','ipc'):
+        stages[name]=dict(status=artifacts[name]['status'],issues=artifacts[name]['issues'])
+    from .resource_references import recover_network
+    artifacts['network']=recover_network(artifacts)
+    stages['network']=dict(status=artifacts['network']['status'],issues=artifacts['network']['issues'])
+    for name in ('sensitive','kernel','kubernetes'):
         artifacts[name]=dict(status='not_implemented',issues=['semantic_extractor_not_implemented'],records=[])
+    artifacts['sensitive']=dict(status='deferred',issues=['A74_identification_criteria_pending'],records=[])
     if flow is not None:
         advanced=attempt('ir',lambda:analyze_code(memory,profile=profile,session=session,stage='ir'))
         calls=attempt('calls',lambda:analyze_code(memory,profile=profile,session=session,stage='calls'))
@@ -123,6 +131,9 @@ def build_snapshot(memory, profile, *, settings=None):
     stages['indirect_calls']=dict(status=artifacts['indirect_calls']['status'],issues=artifacts['indirect_calls']['issues'])
     flow_dict=flow.to_dict() if flow is not None else None
     advanced_dict=advanced.to_dict() if advanced is not None else None
+    from .resource_references import recover_commands
+    artifacts['commands']=recover_commands(artifacts,flow_dict)
+    stages['commands']=dict(status=artifacts['commands']['status'],issues=artifacts['commands']['issues'])
     evidence=dict(session.evidence.records)
     collect_read_evidence(artifacts,evidence,session.token)
     from presentation.results.files import function_id
@@ -146,13 +157,27 @@ def build_snapshot(memory, profile, *, settings=None):
     reference_graph=build_reference_graph(objects,roots,value_links,frame_status=artifacts['frame_values']['status'])
     artifacts['reference_graph']=dict(status=reference_graph['status'],issues=reference_graph['issues'],records=reference_graph)
     stages['reference_graph']=dict(status=reference_graph['status'],issues=reference_graph['issues'])
+    from object_linking.resource_references.contexts import link_contexts
+    resource_contexts=link_contexts(reference_graph,{k:artifacts[k] for k in ('files','sockets','processes','ipc')},frame_links)
+    artifacts['resource_contexts']=resource_contexts
+    stages['resource_contexts']=dict(status=resource_contexts['status'],issues=resource_contexts['issues'])
+    relations['resource_contexts']=resource_contexts['records']
+    from object_linking.resource_references.artifact_contexts import link_artifacts
+    artifact_contexts=link_artifacts(reference_graph,{k:artifacts[k] for k in ('commands','network')},frame_links)
+    for row in artifact_contexts['records']:
+        key=row.get('function_identity')
+        if key and catalog and tuple(key) in catalog.entries:row['function_id']=function_id(key)
+        elif row.get('function'):row['function_id']=row['function'].get('function_id')
+    artifacts['artifact_contexts']=artifact_contexts
+    stages['artifact_contexts']=dict(status=artifact_contexts['status'],issues=artifact_contexts['issues'])
+    relations['artifact_contexts']=artifact_contexts['records']
     complete=bool(entries) and all(v['status']=='complete' for v in stages.values())
     return dict(schema_version=1,analysis=dict(session_token=session.token,profile=profile.id,
         process=dict(pid=memory.pid,starttime=memory.starttime,architecture=memory.architecture,capture_complete=memory.capture_complete),
         scope='all_discovered_functions',settings=asdict(settings),created_at=datetime.now(timezone.utc).isoformat(),
         source_reconstruction=False,snapshot_is_execution_history=False),
         summary=dict(complete=complete,stages=stages,issues=[],usage=dict(runtime=session.runtime_budget.summary(),advanced=session.advanced_budget.summary()),
-            extensions={k:'not_implemented' for k in ('network','sensitive','kernel','kubernetes')},taint='not_requested_without_policy'),
+            extensions=dict(network=artifacts['network']['status'],sensitive='deferred',kernel='not_implemented',kubernetes='not_implemented'),taint='not_requested_without_policy'),
         catalog=entries,flow=flow_dict,advanced=advanced_dict,artifacts=artifacts,relations=relations,evidence=evidence)
 
 
