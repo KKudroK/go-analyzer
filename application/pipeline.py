@@ -127,6 +127,9 @@ def build_snapshot(memory, profile, *, settings=None):
     stages['indirect_calls']=dict(status=artifacts['indirect_calls']['status'],issues=artifacts['indirect_calls']['issues'])
     flow_dict=flow.to_dict() if flow is not None else None
     advanced_dict=advanced.to_dict() if advanced is not None else None
+    from .resource_references import recover_commands
+    artifacts['commands']=recover_commands(artifacts,flow_dict)
+    stages['commands']=dict(status=artifacts['commands']['status'],issues=artifacts['commands']['issues'])
     evidence=dict(session.evidence.records)
     collect_read_evidence(artifacts,evidence,session.token)
     from presentation.results.files import function_id

@@ -12,3 +12,9 @@ def recover_resources(artifacts):
     result={'files':extract_files(index),'sockets':extract_sockets(index),'processes':extract_processes(index)}
     result['ipc']=extract_ipc(index,result['files'],result['sockets'],artifacts.get('mappings',{}))
     return result
+
+
+def recover_commands(artifacts, flow):
+    from object_linking.resource_references.commands import extract_commands
+    index=ViewIndex(artifacts.get('objects'),(artifacts.get('runtime',{}).get('records') or {}).get('types',[]))
+    return extract_commands(index,flow or {},artifacts.get('goroutines',{}))
