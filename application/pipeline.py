@@ -100,6 +100,14 @@ def build_snapshot(memory, profile, *, settings=None):
             advanced.source['completion']['observations']=flow.completion.get('observations','partial')
         else:stages['call_observations']=dict(status='unavailable',issues=['interprocedural_unavailable'])
     else:stages['call_observations']=dict(status='unavailable',issues=['goroutines_or_code_unavailable'])
+    from .frame_values import frame_value_artifact
+    observation = None if advanced is None or advanced.interprocedural is None else advanced.interprocedural.observations
+    if (observation is None or observation.get('status') == 'not_requested') and gs is not None and catalog is not None:
+        from .call_observations import attach_call_observations
+        observation = attempt('frame_values', lambda:attach_call_observations(session, [], flow, None,
+            goroutines=gs, objects=objects))
+    artifacts['frame_values'], value_links = frame_value_artifact(observation, failure=stages.get('frame_values'))
+    stages['frame_values'] = dict(status=artifacts['frame_values']['status'], issues=artifacts['frame_values']['issues'])
     flow_dict=flow.to_dict() if flow is not None else None
     advanced_dict=advanced.to_dict() if advanced is not None else None
     evidence=dict(session.evidence.records)
@@ -115,6 +123,7 @@ def build_snapshot(memory, profile, *, settings=None):
                         function_id=function_id(key),raw_pc=frame.raw_pc,symbol_pc=frame.symbol_pc,
                         basis='recovered_frame_pc',status=frame.status))
     relations=dict(scope='snapshot_relations; not_execution_history',frame_functions=frame_links,
+        frame_value_objects=value_links,
         object_edges=[x.to_dict() for x in objects.edges] if objects else [],
         context_links=[x.to_dict() for x in objects.context_links] if objects else [],
         call_observations=[] if advanced is None or advanced.interprocedural is None else advanced.interprocedural.observations)

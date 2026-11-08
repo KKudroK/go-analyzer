@@ -1,5 +1,8 @@
 """Snapshot candidates belong to one physical frame, PC and analysis session."""
 from shared.analysis import AdvancedLimit
+from shared.runtime_state import BudgetExceeded
+from object_linking.frame_values import ObjectObservationIndex
+from .snapshot_values import metadata_values, machine_values, finish_observation
 
 def floating_registers(raw):
     # Linux x86-64 NT_FPREGSET: 512-byte FXSAVE-compatible user_fpregs_struct.
@@ -22,21 +25,16 @@ def unchanged_input(df,value_id,register,seen=None):
 
 def link_object(value,component,lookup,views):
     if not component.get('pointer'):return None
-    if value==0:return dict(status='nil')
-    allocation=lookup(value)
-    if allocation.get('status')!='occupied':return dict(status='unavailable',allocation=allocation)
-    target=component.get('target_type')
-    matches=[v for v in views if v.view.address==value and v.view.type_address==target and v.status=='valid'] if target else []
-    return dict(status='typed_view_match' if len(matches)==1 else 'address_only',address=value,allocation=allocation,
-        target_type=target,views=[v.id for v in matches],basis='current_snapshot_address_and_independent_typed_view',historical_flow=False)
+    return ObjectObservationIndex(lookup,views).resolve(value,target_type=component.get('target_type'))
 
-def observe_frame(ir,df,signature,frame,context,metadata,*,read,allocation_lookup,views,budget,session_token,call_signature=None):
+def observe_frame(ir,df,signature,frame,context,metadata,*,read,allocation_lookup,views,budget,session_token,call_signature=None,object_index=None):
     if ir.session_token!=session_token or df.session_token!=session_token or ir.identity!=df.identity:raise ValueError('observation session/identity mismatch')
     if signature is not None and signature.identity!=ir.identity:raise ValueError('signature function mismatch')
     result=dict(identity=list(ir.identity),revision=df.revision,frame_index=frame.index,raw_pc=frame.raw_pc,
         symbol_pc=frame.symbol_pc,sp=frame.sp,context_source=context.source,tid=context.tid,status='valid',
-        values=[],local_candidates=[],issues=[],metadata=metadata,execution_history=False,source_variable_names=False,
+        values=[],local_candidates=[],machine_values=[],issues=[],metadata=metadata,execution_history=False,source_variable_names=False,
         context_evidence=context.evidence if frame.index==0 else {'registers_available':False})
+    link=object_index or ObjectObservationIndex(allocation_lookup,views)
     instructions={i.pc:i for i in ir.instructions};ins=instructions.get(frame.raw_pc)
     regs=context.evidence.get('registers',{})
     hardware=(frame.index==0 and frame.status=='valid' and context.status=='valid' and context.source=='registers'
@@ -49,7 +47,8 @@ def observe_frame(ir,df,signature,frame,context,metadata,*,read,allocation_looku
     def add(row,component,storage,*,value=None,role=None,basis=None):
         budget.take('call_observations')
         item=dict(role=role or row['role'],index=row['index'],component=component.get('path',''),type=row['type'],storage=storage,
-            status='observed',basis=basis,signature_status=active.status if active else 'unavailable',object=None)
+            status='observed',basis=basis,signature_status=active.status if active else 'unavailable',object=None,
+            size=component.get('size',row['size']))
         if value is None:
             size=component.get('size',row['size']);address=storage['address']
             try:
@@ -57,9 +56,15 @@ def observe_frame(ir,df,signature,frame,context,metadata,*,read,allocation_looku
                 data,evidence=read(address,size);item['read_evidence']=evidence
                 if len(data)!=size:raise ValueError('partial_memory_read')
                 value=int.from_bytes(data,'little');item['bytes_hex']=data.hex()
-            except (ValueError,OSError) as exc:item.update(status='unavailable',reason=str(exc))
+            except (ValueError,OSError) as exc:
+                item.update(status='unavailable',reason=str(exc))
+                if hasattr(exc,'evidence'):item['read_evidence']=exc.evidence
         item['value']=value
-        if value is not None:item['object']=link_object(value,component,allocation_lookup,views)
+        if value is not None and component.get('pointer'):
+            item['object']=link.resolve(value,target_type=component.get('target_type'),budget=budget)
+            item['pointer_evidence']=dict(kind='ABI_signature_component',status=active.status)
+            if active.status=='assumed':
+                item['object'].update(pointer_proven=False,source_type_status='assumed_signature')
         result['values'].append(item)
     try:
         if available:
@@ -85,28 +90,19 @@ def observe_frame(ir,df,signature,frame,context,metadata,*,read,allocation_looku
                     if frame.status=='valid' and address is not None and proven:
                         c=dict(size=row['size'],pointer=row['type']['kind']=='ptr',target_type=row['type'].get('target_type'))
                         add(row,c,dict(kind='stack_argument_or_result',address=address+offset),basis='current_stack_location; not_historical_value')
-        # GC maps locate possible pointer words; they do not provide local types/names.
-        if frame.status=='valid' and frame.return_slot is not None:
-            argp=frame.return_slot+8
-            varp=frame.return_slot-8 if frame.return_slot>frame.sp else frame.return_slot
-            locations=[]
-            for key,origin in (('args_pointer_map',argp),('locals_pointer_map',None)):
-                data=metadata.get(key,{})
-                if data.get('status')!='valid':continue
-                start=origin if origin is not None else varp-data['bits']*8
-                locations.extend((start+off,key) for off in data['pointer_offsets'])
-            for obj in metadata.get('stack_objects',{}).get('records',[]):
-                start=(varp if obj['origin']=='varp' else argp)+obj['offset']
-                locations.extend((start+off,'stack_object_pointer') for off in obj['pointer_offsets'])
-            for address,basis in dict.fromkeys(locations):
-                budget.take('call_observations');item=dict(address=address,role='local_or_argument_pointer_candidate',type=None,basis=basis,status='observed')
-                try:
-                    raw,evidence=read(address,8)
-                    if len(raw)!=8:raise ValueError('partial_memory_read')
-                    value=int.from_bytes(raw,'little');item.update(value=value,read_evidence=evidence,object=link_object(value,{'pointer':True},allocation_lookup,views))
-                except (ValueError,OSError) as exc:item.update(status='unavailable',reason=str(exc))
-                result['local_candidates'].append(item)
-    except AdvancedLimit as exc:result['issues'].append(str(exc))
-    if any(v['status']=='unavailable' for v in result['values']+result['local_candidates']) or result['issues']:result['status']='partial'
+        metadata_values(result,frame,metadata,read=read,link=link,budget=budget)
+        machine_values(result,df,frame,regs,hardware=hardware,read=read,link=link,budget=budget)
+    except (AdvancedLimit,BudgetExceeded) as exc:result['issues'].append(str(exc))
     if not available:result['issues'].append('signature_unavailable_or_conflicting')
-    return result
+    return finish_observation(result,metadata)
+
+
+def observe_metadata_frame(identity,frame,context,metadata,*,read,object_index,budget,session_token):
+    result=dict(identity=list(identity),revision=None,frame_index=frame.index,raw_pc=frame.raw_pc,
+        symbol_pc=frame.symbol_pc,sp=frame.sp,context_source=context.source,tid=context.tid,status='partial',
+        values=[],local_candidates=[],machine_values=[],issues=['static_context_unavailable'],metadata=metadata,
+        execution_history=False,source_variable_names=False,hardware_registers_available=False,
+        context_evidence={'registers_available':False},session_token=session_token)
+    try:metadata_values(result,frame,metadata,read=read,link=object_index,budget=budget)
+    except (AdvancedLimit,BudgetExceeded) as exc:result['issues'].append(str(exc))
+    return finish_observation(result,metadata)

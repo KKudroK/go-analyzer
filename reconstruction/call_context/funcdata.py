@@ -49,8 +49,10 @@ def decode_arg_info(reader,address):
             slots.append(dict(offset=op,size=size,depth=depth,live=None,basis='traceback_component_offset; type_unknown'))
     raise DecodeError('arg_info_length_limit',status='partial')
 
-def recover_argument_metadata(memory,function,module,pc,*,profile,budget,work):
-    result=dict(pc=pc,function_index=function['index'],claims_signature=False,claims_variable_names=False,
+def recover_argument_metadata(memory,function,module,pc,*,profile,budget,work,gc_pc=None):
+    gc_pc=pc if gc_pc is None else gc_pc
+    result=dict(pc=pc,gc_pc=gc_pc,gc_selection_basis='candidate_continuation_pc; liveness_unproven',
+                function_index=function['index'],claims_signature=False,claims_variable_names=False,
                 status='valid',issues=[],evidence=[])
     if profile.id!=abi_profile()['profile']:raise ValueError('unsupported argument metadata profile')
     ranges=function.get('code_ranges',[]);offset=0;relative=None
@@ -66,7 +68,14 @@ def recover_argument_metadata(memory,function,module,pc,*,profile,budget,work):
     def data(name):
         i=abi_profile()['funcdata'][name];return addresses[i] if i<len(addresses) else None
     streams={}
-    def pcvalue(name):
+    def pcvalue(name,selection_pc=None):
+        selected_relative=relative
+        if selection_pc is not None:
+            total=0;selected_relative=None
+            for lo,hi in ranges:
+                if lo<=selection_pc<hi:selected_relative=total+selection_pc-lo;break
+                total+=hi-lo
+            if selected_relative is None:raise DecodeError("gc_pc_outside_function",status="partial")
         index=abi_profile()['pcdata'][name];offsets=function.get('pcdata_offsets',[]);off=offsets[index] if index<len(offsets) else 0
         if not off:return dict(status='absent',value=None,issues=[])
         if off not in streams:
@@ -74,7 +83,7 @@ def recover_argument_metadata(memory,function,module,pc,*,profile,budget,work):
             streams[off]=decode_pcvalue(reader,pctab_bounds=pctab,offset=off,pc_quantum=quantum)
         stream=streams[off]
         for interval in stream.intervals:
-            if interval.start<=relative<interval.end:
+            if interval.start<=selected_relative<interval.end:
                 return dict(status='valid',value=interval.value,data_start=interval.data_start,data_end=interval.data_end,issues=list(stream.issues))
         return dict(status='partial',value=None,issues=list(stream.issues)+[dict(code='pcdata_value_unavailable')])
     def requested(name,callback):
@@ -99,7 +108,7 @@ def recover_argument_metadata(memory,function,module,pc,*,profile,budget,work):
             else:
                 slot['live']=info['all_live'] or bool(raw[i//8]&(1<<(i%8)));i+=1
             slot['liveness_basis']='compiler_arg_spill_liveness_at_pc'
-    map_selection=section(lambda:dict(selection=pcvalue('stack_map_index')))
+    map_selection=section(lambda:dict(selection=pcvalue('stack_map_index',gc_pc)))
     result['stack_map_index']=map_selection
     def pointers(address):
         n,bits=struct.unpack('<ii',reader.read(address,8))
