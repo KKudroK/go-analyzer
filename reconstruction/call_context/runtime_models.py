@@ -5,6 +5,7 @@ from importlib.resources import files
 import hashlib,json,re
 from reconstruction.instruction_ir.models import Expr
 from shared.analysis import AdvancedLimit
+from shared.runtime_state.profiles import supports_go_version
 from reconstruction.data_flow.memory import location
 
 @lru_cache(maxsize=1)
@@ -12,10 +13,10 @@ def registry():return json.loads(files('reconstruction.call_context').joinpath('
 
 def verified_model(name,code,version,exact_entry,spec=None):
     spec=spec or registry();record=spec['models'].get(name)
-    if version!='go1.26.0' or not exact_entry or record is None:return None
+    if not supports_go_version(version) or not exact_entry or record is None:return None
     digest=hashlib.sha256(code).hexdigest()
     if len(code)!=record['length'] or digest not in record['sha256']:return None
-    return dict(verified=True,kind=record['kind'],profile=spec['profile'],name=name,sha256=digest,length=len(code),basis='pinned_compiler_full_function_bytes')
+    return dict(verified=True,kind=record['kind'],profile=spec['profile'],go_version=version,name=name,sha256=digest,length=len(code),basis='pinned_compiler_full_function_bytes')
 
 def shifted(solver,base,delta,key,pc,evidence):
     from reconstruction.instruction_ir.evaluate import signed,mask

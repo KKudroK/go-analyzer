@@ -3,6 +3,7 @@ import json
 from application.call_observations import attach_call_observations, _observation_frames
 from object_linking.object_context.index import TypeIndex
 from shared.runtime_state import BudgetExceeded
+from shared.runtime_state.profiles import supports_go_version
 from shared.runtime_state.reader import read_evidence,bytes_at
 from reconstruction.call_context.signatures import resolve_signatures,inferred_abi
 from reconstruction.call_context.summaries import solve_program
@@ -17,7 +18,7 @@ def runtime_models(session,flow):
         entry=catalog.entries.get(key)
         if not entry or key in catalog.ambiguous:continue
         fn=entry.function;name=fn.get('name');model=spec['models'].get(name);build=info.for_module(entry.module_address)
-        if not model or not build or build.get('go_version')!='go1.26.0':continue
+        if not model or not build or not supports_go_version(build.get('go_version')):continue
         ranges=fn.get('code_ranges',[])
         if len(ranges)!=1 or ranges[0][1]-ranges[0][0]!=model['length'] or fn.get('status')!='valid':continue
         try:
