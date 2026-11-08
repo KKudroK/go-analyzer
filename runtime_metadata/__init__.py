@@ -1,10 +1,10 @@
-"""Static Go 1.26 function and type metadata recovery from process memory."""
-from .models import Limits, RecoveryReport
-from .functions import recover_functions
+"""Legacy facade for runtime_recovery.runtime_metadata."""
+from importlib import import_module as _import_module
 
-__all__ = ['Limits', 'RecoveryReport', 'recover_functions']
-from .types import recover_types
-__all__.append('recover_types')
-from .pcmetadata import recover_pc_metadata, lookup_pc, lookup_pcs, PCMetadataReport, PCMetadataQuery
-__all__ += ['recover_pc_metadata', 'lookup_pc', 'PCMetadataReport', 'PCMetadataQuery']
-__all__ += ['lookup_pcs']
+_implementation = _import_module('runtime_recovery.runtime_metadata')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

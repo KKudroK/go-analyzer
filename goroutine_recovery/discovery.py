@@ -1,6 +1,6 @@
-from runtime_state.census import find_slices
-from .goroutines import parse_g
+"""Compatibility alias; implementation lives in runtime_recovery.goroutine_recovery.discovery."""
+from importlib import import_module as _import_module
+import sys as _sys
 
-def find_allgs(memory,modules,*,profile,budget,address=None,fallback=False):
-    return find_slices(memory,modules,profile=profile,budget=budget,address=address,
-                       parse_record=parse_g,kind='goroutines',fallback=fallback)
+_implementation = _import_module('runtime_recovery.goroutine_recovery.discovery')
+_sys.modules[__name__] = _implementation

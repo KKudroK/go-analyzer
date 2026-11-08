@@ -1,4 +1,10 @@
-"""Auditable machine-level pseudocode, independent of a taint policy."""
-def recover_pseudocode(*args,**kwargs):
-    from .render import recover_pseudocode as recover
-    return recover(*args,**kwargs)
+"""Legacy facade for reconstruction.pseudocode."""
+from importlib import import_module as _import_module
+
+_implementation = _import_module('reconstruction.pseudocode')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

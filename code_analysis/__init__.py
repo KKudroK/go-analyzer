@@ -1,5 +1,10 @@
-"""Optional advanced analysis. Keep imports lazy for metadata-only users."""
-def analyze_code(*args,**kwargs):
-    from .recovery import analyze_code as recover
-    return recover(*args,**kwargs)
-__all__=['analyze_code']
+"""Legacy facade for application.code_analysis."""
+from importlib import import_module as _import_module
+
+_implementation = _import_module('application.code_analysis')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

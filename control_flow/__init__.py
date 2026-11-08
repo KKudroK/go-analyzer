@@ -1,5 +1,10 @@
-"""Captured machine-code control flow; no execution-history inference."""
-from .models import GraphLimits, GraphBudget, ControlFlowReport
-from .recovery import recover_control_flow
+"""Legacy facade for reconstruction.control_flow."""
+from importlib import import_module as _import_module
 
-__all__ = ['GraphLimits', 'GraphBudget', 'ControlFlowReport', 'recover_control_flow']
+_implementation = _import_module('reconstruction.control_flow')
+for _name, _value in vars(_implementation).items():
+    if not _name.startswith("__") or _name == "__all__":
+        globals()[_name] = _value
+
+def __getattr__(name):
+    return getattr(_implementation, name)

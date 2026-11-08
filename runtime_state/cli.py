@@ -1,20 +1,6 @@
-import argparse
-from dataclasses import fields
-from .models import RuntimeLimits
+"""Compatibility alias; implementation lives in presentation.runtime_cli."""
+from importlib import import_module as _import_module
+import sys as _sys
 
-class ArgumentParser(argparse.ArgumentParser):
-    def error(self,message):raise ValueError(message)
-
-def parser_for(description):
-    p=ArgumentParser(description=description)
-    p.add_argument('--core',required=True);p.add_argument('--manifest',required=True)
-    p.add_argument('--profile',required=True)
-    p.add_argument('--moduledata-address',action='append',type=lambda s:int(s,0))
-    p.add_argument('--fallback-writable',action='store_true',help='also search captured writable mappings outside module globals')
-    p.add_argument('--format',choices=('text','json'),default='text')
-    defaults=RuntimeLimits()
-    for f in fields(RuntimeLimits):
-        p.add_argument('--'+f.name.replace('_','-'),type=lambda s:int(s,0),default=getattr(defaults,f.name))
-    return p
-
-def limits_from(args):return RuntimeLimits(**{f.name:getattr(args,f.name) for f in fields(RuntimeLimits)})
+_implementation = _import_module('presentation.runtime_cli')
+_sys.modules[__name__] = _implementation
