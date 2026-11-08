@@ -114,6 +114,13 @@ def build_snapshot(memory, profile, *, settings=None):
             goroutines=gs, objects=objects))
     artifacts['frame_values'], value_links = frame_value_artifact(observation, failure=stages.get('frame_values'))
     stages['frame_values'] = dict(status=artifacts['frame_values']['status'], issues=artifacts['frame_values']['issues'])
+    from reconstruction.control_flow.indirect import recover_indirect_calls
+    indirect=attempt('indirect_calls',lambda:recover_indirect_calls(memory,flow,catalog.function_reports,
+        interprocedural=None if advanced is None else advanced.interprocedural,goroutines=gs,
+        views=[] if objects is None else objects.views,budget=session.runtime_budget)) if flow is not None and catalog else None
+    artifacts['indirect_calls']=dict(status=indirect['status'],issues=indirect['issues'],records=indirect) if indirect else dict(
+        status='unavailable',issues=stages.get('indirect_calls',{}).get('issues',['code_unavailable']),records={})
+    stages['indirect_calls']=dict(status=artifacts['indirect_calls']['status'],issues=artifacts['indirect_calls']['issues'])
     flow_dict=flow.to_dict() if flow is not None else None
     advanced_dict=advanced.to_dict() if advanced is not None else None
     evidence=dict(session.evidence.records)
@@ -131,6 +138,7 @@ def build_snapshot(memory, profile, *, settings=None):
     relations=dict(scope='snapshot_relations; not_execution_history',frame_functions=frame_links,
         frame_value_objects=value_links,
         object_roots=[] if roots is None else roots['roots'],
+        indirect_calls=[] if indirect is None else indirect['records'],
         object_edges=[x.to_dict() for x in objects.edges] if objects else [],
         context_links=[x.to_dict() for x in objects.context_links] if objects else [],
         call_observations=[] if advanced is None or advanced.interprocedural is None else advanced.interprocedural.observations)
