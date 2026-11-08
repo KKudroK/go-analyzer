@@ -26,7 +26,7 @@ def unwind_goroutine(memory,g,context,pc_reports,*,profile,budget):
             symbol=pc_reports.lookup(sympc)
             budget.take('frames')
             frame=FrameRecord(len(frames),pc,sympc,kind,sp,query['function'],
-                              source=(symbol or query)['fields'])
+                              source=(symbol or query)['fields'],inline=(symbol or query).get('inline',{}))
             frames.append(frame)
             if not meta:stop('missing_func_metadata');break
             if meta['flags'] & profile.constants['top_frame']:

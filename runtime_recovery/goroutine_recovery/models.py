@@ -48,6 +48,7 @@ class FrameRecord:
     return_pc: int | None = None
     frame_end: int | None = None
     evidence: dict = field(default_factory=dict)
+    inline: dict = field(default_factory=dict)
     def to_dict(self):return asdict(self)
 
 @dataclass

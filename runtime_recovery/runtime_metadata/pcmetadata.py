@@ -18,8 +18,10 @@ class PCMetadataQuery:
     report_complete: bool
     reason: str | None = None
 
+    inline: dict = field(default_factory=dict)
+
     def to_dict(self):
-        return dict(pc=self.pc,status=self.status,function=self.function,fields=self.fields,
+        return dict(inline=self.inline,pc=self.pc,status=self.status,function=self.function,fields=self.fields,
                     report_complete=self.report_complete,reason=self.reason,
                     pc_kind='instruction_pc; no_return_address_adjustment')
 
@@ -39,10 +41,11 @@ class PCMetadataReport:
     _starts: list = field(default_factory=list,repr=False)
     _max_ends: list = field(default_factory=list,repr=False)
     _stream_starts: dict = field(default_factory=dict,repr=False)
+    _inline_indexes: dict = field(default_factory=dict,repr=False)
 
     @property
     def complete(self):
-        return self.source_complete and not self.issues and all(f['status']=='valid' for f in self.functions)
+        return self.source_complete and not self.issues and all(f['status']=='valid' and f.get('inline',{}).get('status') not in ('partial','invalid') for f in self.functions)
 
     def build_index(self):
         self._index=sorted((a,b,i) for i,f in enumerate(self.functions) for a,b in f['code_ranges'] if a<b)
@@ -54,11 +57,14 @@ class PCMetadataReport:
         self._stream_starts={(i,k):[r['start'] for r in stream['intervals']]
                              for i,f in enumerate(self.functions) for k,stream in f['streams'].items()}
 
+        self._inline_indexes={i:dict(pcfile=self._stream_starts[i,'pcfile'],pcln=self._stream_starts[i,'pcln'],
+            inline=[r['start'] for r in f.get('inline',{}).get('intervals',[])]) for i,f in enumerate(self.functions)}
+
     def to_dict(self):
         counts={state:sum(s['status']==state for f in self.functions for s in f['streams'].values())
                 for state in ('valid','absent','partial','invalid')}
         return dict(layout_profile='go1.26-linux-amd64',detected_go_version=None,
-                    scope='pcsp,pcfile,pcln; instruction_PCs; no_inline_frame_expansion_or_stack_unwinding',
+                    scope='pcsp,pcfile,pcln; instruction_PCs; inline_attribution; no_stack_unwinding',
                     module_address=self.module_address,expected_count=self.expected_count,
                     processed_count=len(self.functions),complete=self.complete,source_complete=self.source_complete,
                     capture_complete=self.capture_complete,read_bytes=self.read_bytes,
@@ -202,6 +208,8 @@ class _Resolver:
                     _merge_sources(item,self.take_interval)
                 except DecodeError as exc:item['issues'].append(exc.issue)
                 item['status']=_rank([fn['status']]+[s['status'] for s in item['streams'].values()]+[i['status'] for i in item['issues']])
+                from .inline import recover_inline
+                item['inline']=recover_inline(self,fn,pctab,quantum)
                 if self.report.interval_count>=self.limits.max_pc_intervals or self.reader.used>=self.limits.max_read_bytes:
                     code='pc_interval_limit' if self.report.interval_count>=self.limits.max_pc_intervals else 'read_budget'
                     if len(self.report.functions)<len(self.functions.records):
@@ -281,4 +289,5 @@ def _lookup_pc(report,pc,complete):
         status='unavailable' if all(v['status']=='unavailable' for v in fields.values()) else 'partial'
     identity={k:fn[k] for k in ('index','name','entry_pc','function_status','start_line')}
     identity['module_address']=report.module_address
-    return PCMetadataQuery(pc,status,identity,fields,complete)
+    from .inline import inline_at_pc
+    return PCMetadataQuery(pc,status,identity,fields,complete,inline=inline_at_pc(fn,pc,indexes=report._inline_indexes[index]))

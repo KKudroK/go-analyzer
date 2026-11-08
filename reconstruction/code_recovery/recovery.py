@@ -37,16 +37,19 @@ def _annotate(item, report, pc_function):
         ok = identity_ok and bool(fields) and all(
             f['status'] == 'valid' or f['status'] == 'unavailable' and f['reason'] in EXPECTED_UNAVAILABLE
             for f in fields.values())
+        ok = ok and (query.inline.get('status')=='valid' or query.inline.get('status')=='unavailable' and query.inline.get('reason')=='uncovered_pc')
         item.annotation_complete = item.annotation_complete and ok
         # A stream interval owns its field dictionary. Intern unchanged field
         # combinations so repeated instructions need only an annotation index.
-        key = (query.reason,tuple((name,id(value)) for name,value in fields.items()))
+        inline=query.inline
+        inline_key=(inline.get('status'),inline.get('reason'),tuple((f['inline_index'],id(f['source_file']),id(f['source_line'])) for f in inline.get('frames',())))
+        key = (query.reason,tuple((name,id(value)) for name,value in fields.items()),inline_key)
         if key not in cache:
             coverage = ('uncovered' if any(f['reason']=='uncovered_pc' for f in fields.values())
                         else 'available' if fields and all(f['status']=='valid' for f in fields.values())
                         else 'unavailable')
             cache[key] = len(item.annotations)
-            item.annotations.append(dict(fields=fields, coverage=coverage,
+            item.annotations.append(dict(fields=fields, inline=inline, coverage=coverage,
                                          status=query.status, reason=query.reason,
                                          processing_complete=bool(ok)))
         row['annotation_index'] = cache[key]

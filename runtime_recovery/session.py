@@ -46,7 +46,7 @@ class PCIndex:
         for report in self.reports:
             query=next(lookup_pcs(report,[pc]))
             if query.function:
-                matches.append(dict(function=query.function,fields=query.fields,
+                matches.append(dict(function=query.function,fields=query.fields,inline=query.inline,
                     metadata=self.metadata.get((report.module_address,query.function['index']))))
         value=matches[0] if len(matches)==1 else None
         self.cache[pc]=value
