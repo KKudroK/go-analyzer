@@ -1,5 +1,7 @@
 """Join per-function outputs by module/index, never by name or entry PC."""
 from .files import CATEGORIES, function_id, function_name, json_file, text_file
+from .overview import OverviewIndex, overview_text
+from presentation.go_pseudocode.annotations import annotated_text
 
 
 def _indexed(rows, identity):
@@ -29,6 +31,7 @@ def export_functions(root, snapshot):
     for category in CATEGORIES:
         (root / 'functions' / category).mkdir(parents=True)
     rows = []
+    overviews = OverviewIndex(snapshot)
     artifact_links={}
     for i,link in enumerate(snapshot.get('relations',{}).get('artifact_contexts',())):
         ident=link.get('function_id')
@@ -69,10 +72,16 @@ def export_functions(root, snapshot):
             style = 'go' if pseudo.get('mode') == 'go_like' else 'fallback'
             text_file(folder / f'pseudocode.{style}.txt', pseudo.get('text', ''))
             files['pseudocode'] = directory + f'/pseudocode.{style}.txt'
+            if style == 'go':
+                text_file(folder / 'pseudocode.annotated.txt',
+                          annotated_text(pseudo.get('text', ''), pseudo.get('line_map', [])))
+                files['annotated_pseudocode'] = directory + '/pseudocode.annotated.txt'
             json_file(folder / 'source_map.json', dict(function_id=ident,
                 session_token=advanced.get('session_token'), revision=(advanced.get('go_pseudocode') or {}).get('revision'),
                 mode=pseudo.get('mode'), status=pseudo.get('status'), fallback_reason=pseudo.get('fallback_reason'),
                 paths_relative_to='function_directory',
+                code_file=f'pseudocode.{style}.txt',
+                annotated_code_file='pseudocode.annotated.txt' if style == 'go' else None,
                 line_map=pseudo.get('line_map', []), source_map=pseudo.get('source_map', {}),
                 evidence_file='../../../evidence.json', analysis_file='analysis.json' if key in irs else None))
             files['source_map'] = directory + '/source_map.json'
@@ -84,9 +93,12 @@ def export_functions(root, snapshot):
                       entry_pc=fn.get('entry_pc'), directory=directory, status=status,
                       code_status=code_status, pseudocode_status=pseudo_status, files=files,
                       unprocessed=omitted)
+        overview = overviews.for_function(ident, pseudo)
+        files['overview'] = directory + '/overview.txt'
+        text_file(folder / 'overview.txt', overview_text(record, entry, pseudo, overview))
         json_file(folder / 'metadata.json', dict(**record, function=fn, classification=classification,
                   source_paths=entry.get('source_paths', []), entry_source=entry.get('entry_source', {}),
-                  artifact_contexts=artifact_links.get(ident,[])))
+                  artifact_contexts=artifact_links.get(ident,[]), overview=overview))
         rows.append(record)
         counts = by_category[category]
         counts['discovered'] += 1

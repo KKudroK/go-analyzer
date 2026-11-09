@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import shutil
 from uuid import uuid4
-from .files import json_file, safe_component
+from .files import json_file, text_file, safe_component
 from .functions import export_functions
 from .validation import validate_snapshot
 
@@ -36,7 +36,13 @@ def write_bundle(snapshot, output_root='result', *, run_id=None):
         for category, stage in artifacts.items():
             if not isinstance(stage, dict) or 'status' not in stage:
                 raise ValueError('artifact requires explicit stage status')
-            json_file(target / 'artifacts' / (category + '.json'), stage)
+            if category == 'network':
+                from .network import normalize_network, network_text
+                stage = normalize_network(snapshot)
+                json_file(target / 'artifacts' / 'network.json', stage)
+                text_file(target / 'artifacts' / 'network.txt', network_text(stage))
+            else:
+                json_file(target / 'artifacts' / (category + '.json'), stage)
         json_file(target / 'relations.json', snapshot.get('relations', {}))
         json_file(target / 'evidence.json', snapshot.get('evidence', {}))
         flow = snapshot.get('flow') or {}
