@@ -8,6 +8,7 @@ from .amd64 import lift_instruction
 def lift_function(flow,*,evidence,budget,call_modes=None):
     result=IRFunction(flow.key,dict(flow.function),evidence.session_token)
     result.source_status=dict(decode_complete=flow.code_evidence.get('decode_complete'),
+        traversal=deepcopy(flow.code_evidence.get('traversal')),
         structured_complete=flow.structured_complete,processing_complete=flow.processing_complete,
         cfg_closed=flow.cfg_closed,issues=list(flow.issues),budget_events=deepcopy(flow.budget_events),
         unexplored_instructions=list(flow.unexplored_instructions),unexplored_targets=deepcopy(flow.unexplored_targets))

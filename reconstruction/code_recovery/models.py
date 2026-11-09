@@ -61,12 +61,13 @@ class DecodedCode:
     decoded_bytes: int = 0
     decode_complete: bool = False
     reason: str | None = None
+    traversal: dict | None = None
 
     def to_dict(self):
         # Explicit serialization avoids recursively copying every annotation.
         return dict(instructions=self.instructions, undecoded=self.undecoded,
                     decoded_bytes=self.decoded_bytes, decode_complete=self.decode_complete,
-                    reason=self.reason)
+                    reason=self.reason, **({'traversal': self.traversal} if self.traversal is not None else {}))
 
 
 @dataclass

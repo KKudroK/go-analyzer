@@ -13,6 +13,8 @@ def build_cfg(function_code, instructions, *, budget):
                                for r in function_code.decoded.undecoded],
                     annotation_complete=function_code.annotation_complete,
                     pc_metadata=function_code.pc_metadata)
+    if function_code.decoded.traversal is not None:
+        evidence['traversal'] = function_code.decoded.traversal
     result = FunctionFlow(evidence['function'], code.anchor_status, instructions.instructions,
                           function_code.annotations, evidence, structured_complete=instructions.complete,
                           issues=list(instructions.issues))
@@ -20,6 +22,8 @@ def build_cfg(function_code, instructions, *, budget):
     starts = sorted(by_address)
     entry = code.function.get('entry_pc')
     ranges = code.function.get('code_ranges', [])
+    decode_conflicts = {p['pc']: p['reason'] for p in (evidence.get('traversal') or {}).get('problems', [])
+                       if p['reason'] in ('target_inside_instruction', 'overlapping_instruction')}
     if code.anchor_status == 'rejected' or entry not in by_address:
         result.issues.append('no_valid_entry_instruction')
         result.unreachable_instructions = starts
@@ -33,6 +37,8 @@ def build_cfg(function_code, instructions, *, budget):
         j = bisect_right(starts, target)-1
         if j >= 0 and target < by_address[starts[j]].end:
             return 'conflict', 'target_inside_instruction'
+        if target in decode_conflicts:
+            return 'conflict', decode_conflicts[target]
         if any(a <= target < b for a,b in ranges):
             return 'unresolved', 'target_not_decoded'
         return 'external', 'outside_function'

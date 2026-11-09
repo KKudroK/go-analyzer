@@ -5,12 +5,13 @@ from runtime_recovery.runtime_metadata.functions import function_candidate_usabl
 from shared.runtime_state import RuntimeBudget, RuntimeLimits, BudgetExceeded
 from runtime_recovery.session import check_target
 from shared.runtime_state.reader import BudgetMemory, ScanMemory
-from reconstruction.code_recovery import CodeLimits, CodeBudget, CapstoneDecoder, extract_function_bytes, decode_function_bytes
+from reconstruction.code_recovery import CodeLimits, CodeBudget, extract_function_bytes
 from reconstruction.code_recovery.models import FunctionCode
 from runtime_recovery.runtime_metadata.ranges import ambiguous_function_ranges
 from reconstruction.code_recovery.recovery import _annotate
 from reconstruction.control_flow.models import ControlFlowReport, GraphBudget, GraphLimits
-from reconstruction.control_flow.instructions import DetailDecoder, structure_instructions
+from reconstruction.control_flow.instructions import DetailDecoder
+from reconstruction.control_flow.decode import decode_reachable_function
 from reconstruction.control_flow.cfg import build_cfg
 from reconstruction.control_flow.calls import FunctionIndex, resolve_calls
 from reconstruction.control_flow.observations import attach_contexts
@@ -58,7 +59,7 @@ def recover_control_flow(memory, module_addresses=None, *, profile, function_nam
     graph = GraphBudget(graph_limits or GraphLimits())
     code_budget = CodeBudget(code_limits or CodeLimits())
     metadata_limits = metadata_limits or Limits()
-    linear, detail = CapstoneDecoder(), DetailDecoder()
+    detail = DetailDecoder()
     wrapped = BudgetMemory(memory, runtime)
     result = ControlFlowReport(profile.id, dict(pid=memory.pid,starttime=memory.starttime,
         capture_complete=memory.capture_complete), detail.version,
@@ -112,10 +113,12 @@ def recover_control_flow(memory, module_addresses=None, *, profile, function_nam
             pc_functions = {f['index']:f for f in pc.functions}
             for fn in by_module[source.module_address]:
                 extracted = extract_function_bytes(wrapped,fn,budget=code_budget)
-                decoded = decode_function_bytes(extracted,decoder=linear,budget=code_budget)
+                decoded,instructions = decode_reachable_function(extracted,decoder=detail,
+                    code_budget=code_budget,graph_budget=graph)
                 item = FunctionCode(extracted,decoded)
                 _annotate(item,pc,pc_functions.get(fn['index']))
-                instructions = structure_instructions(item,decoder=detail,budget=graph)
+                for row,instruction in zip(decoded.instructions,instructions.instructions):
+                    instruction.annotation_index = row.get('annotation_index')
                 flow = build_cfg(item,instructions,budget=graph)
                 flow.module_address = source.module_address
                 result.functions.append(flow)
