@@ -28,6 +28,7 @@ def _presentation(cfg, pseudo, machine):
     source_status = dict(pseudo.get('source_status') or {})
     if cfg:
         source_status.update(decode_complete=cfg.get('code_evidence', {}).get('decode_complete'),
+            traversal=cfg.get('code_evidence', {}).get('traversal'),
             processing_complete=cfg.get('processing_complete'), cfg_closed=cfg.get('cfg_closed'),
             issues=cfg.get('issues', []), budget_events=cfg.get('budget_events', []),
             unexplored_instructions=cfg.get('unexplored_instructions', []),
