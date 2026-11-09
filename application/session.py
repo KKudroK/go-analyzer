@@ -34,6 +34,7 @@ class AnalysisSettings:
     allocate_advanced_budget: bool = False
     meter_runtime_io: bool = False
     reserve_resource_objects: bool = False
+    meter_graph_counts: bool | None = None
     def __post_init__(self):
         if self.pseudocode_style not in ('machine','go'):raise ValueError('invalid pseudocode style')
         if self.module_addresses is not None:
@@ -53,6 +54,8 @@ class AnalysisSettings:
             policy=json.loads(self.taint_policy_json);validate_policy(policy)
             object.__setattr__(self,'taint_policy_json',json.dumps(policy,sort_keys=True,separators=(',',':')))
         if type(self.allocate_advanced_budget) is not bool:raise ValueError('invalid advanced allocation flag')
+        if self.meter_graph_counts is not None and type(self.meter_graph_counts) is not bool:
+            raise ValueError('invalid graph metering flag')
         if type(self.meter_runtime_io) is not bool or type(self.reserve_resource_objects) is not bool:
             raise ValueError('invalid runtime recovery allocation flag')
         if type(self.observe_cached_runtime) is not bool:raise ValueError('invalid cached runtime observation flag')
@@ -69,7 +72,10 @@ class AnalysisSession:
         self.runtime_budget=RuntimeBudget(self.settings.runtime_limits,
             metered_kinds=frozenset(('read_bytes','scan_bytes')) if self.settings.meter_runtime_io else frozenset())
         self.code_budget=CodeBudget(self.settings.code_limits)
-        self.graph_budget=GraphBudget(self.settings.graph_limits);self.scope_budget=ScopeBudget(self.settings.scope_limits)
+        self.graph_budget=GraphBudget(self.settings.graph_limits,
+            metered_kinds=frozenset(('blocks','edges'))
+                if self.settings.meter_graph_counts and self.settings.graph_limits==GraphLimits() else frozenset())
+        self.scope_budget=ScopeBudget(self.settings.scope_limits)
         self.advanced_budget=AdvancedBudget(self.settings.advanced_limits);self.evidence=EvidenceStore(self.token)
         self._cache={};self._failures={};self._object_work=None
     @property
@@ -124,5 +130,6 @@ class AnalysisSession:
         return prepare_scope(self.memory,profile=self.profile,session=self)
     def get_code_session(self):
         from reconstruction.control_flow.session import CodeSession
+        from application.analysis_scheduling import code_function_order
         return self.memo('code_session',lambda:CodeSession(self.memory,self.get_catalog(),runtime_budget=self.runtime_budget,
-            code_budget=self.code_budget,graph_budget=self.graph_budget))
+            code_budget=self.code_budget,graph_budget=self.graph_budget,function_order=lambda keys:code_function_order(self,keys)))

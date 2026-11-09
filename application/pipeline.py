@@ -11,7 +11,7 @@ from memory_input import ProcessMemory
 from shared.runtime_state import load_profile, BudgetExceeded, RuntimeLimits
 from shared.analysis import AdvancedLimit
 from reconstruction.code_recovery.disassemble import DecoderUnavailable
-from reconstruction.control_flow.models import GraphLimitExceeded
+from reconstruction.control_flow.models import GraphLimitExceeded, GraphLimits
 from .session import AnalysisSession, AnalysisSettings
 from .analysis_scope.models import ScopeRequest, ScopeLimitExceeded
 from .control_flow_recovery import recover_control_flow
@@ -27,6 +27,7 @@ EXPECTED_FAILURES=(ValueError,OSError,BudgetExceeded,AdvancedLimit,GraphLimitExc
 def build_snapshot(memory, profile, *, settings=None):
     settings=settings or AnalysisSettings(pseudocode_style='go')
     settings=replace(settings, observe_cached_runtime=True, allocate_advanced_budget=True,
+        meter_graph_counts=settings.graph_limits==GraphLimits() and settings.meter_graph_counts is not False,
         meter_runtime_io=settings.runtime_limits==RuntimeLimits(),
         reserve_resource_objects=settings.object_limits is None)
     if settings.scope_request != ScopeRequest() or settings.with_objects or settings.with_goroutines:
@@ -179,7 +180,7 @@ def build_snapshot(memory, profile, *, settings=None):
         process=dict(pid=memory.pid,starttime=memory.starttime,architecture=memory.architecture,capture_complete=memory.capture_complete),
         scope='all_discovered_functions',settings=asdict(settings),created_at=datetime.now(timezone.utc).isoformat(),
         source_reconstruction=False,snapshot_is_execution_history=False),
-        summary=dict(complete=complete,stages=stages,issues=[],usage=dict(runtime=session.runtime_budget.summary(),advanced=session.advanced_budget.summary()),
+        summary=dict(complete=complete,stages=stages,issues=[],usage=dict(runtime=session.runtime_budget.summary(),advanced=session.advanced_budget.summary(),graph=session.graph_budget.summary()),
             extensions=dict(network=artifacts['network']['status'],sensitive='deferred',kernel='not_implemented',kubernetes='not_implemented'),taint='not_requested_without_policy'),
         catalog=entries,flow=flow_dict,advanced=advanced_dict,artifacts=artifacts,relations=relations,evidence=evidence)
 

@@ -1,11 +1,16 @@
 """Lift only validated entry-reachable instructions; keep boundary failures."""
 from shared.analysis import AdvancedLimit
+from copy import deepcopy
 from .models import IRFunction
 from .amd64 import lift_instruction
 
 
 def lift_function(flow,*,evidence,budget,call_modes=None):
     result=IRFunction(flow.key,dict(flow.function),evidence.session_token)
+    result.source_status=dict(decode_complete=flow.code_evidence.get('decode_complete'),
+        structured_complete=flow.structured_complete,processing_complete=flow.processing_complete,
+        cfg_closed=flow.cfg_closed,issues=list(flow.issues),budget_events=deepcopy(flow.budget_events),
+        unexplored_instructions=list(flow.unexplored_instructions),unexplored_targets=deepcopy(flow.unexplored_targets))
     result.blocks=[b.to_dict() for b in flow.blocks];result.edges=[e.to_dict() for e in flow.edges]
     selected={pc for b in flow.blocks for pc in b.instructions}
     result.excluded_instructions=[i.address for i in flow.instructions if i.address not in selected]
@@ -24,4 +29,5 @@ def lift_function(flow,*,evidence,budget,call_modes=None):
     result.status.coverage=bool(result.instructions) and all(i.supported for i in result.instructions)
     if not flow.cfg_closed:result.status.issues.append('cfg_boundary_incomplete')
     if not flow.processing_complete:result.status.issues.append('source_instruction_processing_incomplete')
+    if flow.budget_events:result.status.issues.append('cfg_budget_exceeded')
     return result

@@ -11,17 +11,18 @@ from .calls import FunctionIndex,InstructionIndex,resolve_calls
 
 
 class CodeSession:
-    def __init__(self,memory,catalog,*,runtime_budget,code_limits=None,graph_limits=None,code_budget=None,graph_budget=None):
+    def __init__(self,memory,catalog,*,runtime_budget,code_limits=None,graph_limits=None,code_budget=None,graph_budget=None,function_order=None):
         self.memory=BudgetMemory(memory,runtime_budget);self.catalog=catalog
         self.code_budget=code_budget or CodeBudget(code_limits or CodeLimits());self.graph_budget=graph_budget or GraphBudget(graph_limits or GraphLimits())
         self.linear,self.detail=CapstoneDecoder(),DetailDecoder()
         self.function_index=FunctionIndex(catalog.function_reports)
         self.flows={};self.calls=[];self.attempted=set();self.issues=[]
+        self.function_order=function_order or sorted
         self.pc_functions={a:{f['index']:f for f in p.functions} for a,p in catalog.pc_reports.items()}
 
     def analyze(self,keys):
         new=[]
-        for key in sorted(set(keys)-self.attempted):
+        for key in self.function_order(set(keys)-self.attempted):
             self.attempted.add(key)
             entry=self.catalog.entries.get(key);pc=self.catalog.pc_reports.get(key[0])
             if entry is None or pc is None:
@@ -35,7 +36,8 @@ class CodeSession:
                 item=FunctionCode(extracted,decoded)
                 _annotate(item,pc,self.pc_functions[key[0]].get(key[1]))
                 instructions=structure_instructions(item,decoder=self.detail,budget=self.graph_budget)
-                flow=build_cfg(item,instructions,budget=self.graph_budget);flow.module_address=key[0]
+                account=self.graph_budget.for_function(key,instruction_count=len(instructions.instructions))
+                flow=build_cfg(item,instructions,budget=account);flow.module_address=key[0]
                 self.flows[key]=flow;new.append(flow)
             except BudgetExceeded as exc:
                 self.issues.append(dict(identity=list(key),reason=str(exc)));break

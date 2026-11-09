@@ -148,6 +148,7 @@ def overview_text(record, entry, pseudo, overview):
         '진입 PC: ' + _address(fn.get('entry_pc')),
         '코드 범위: ' + _display(fn.get('code_ranges', [])),
         '코드 복원: ' + record['code_status'] + ' / Go 표현: ' + record['pseudocode_status'],
+        '출력 형식: ' + record.get('pseudocode_format', 'unavailable'),
         '서명 근거: ' + str((pseudo or {}).get('signature', {}).get('status', 'unavailable')),
         '변수명은 생성된 이름입니다. 관측값은 코드의 상수로 대입하지 않습니다.',
         '', '코드에 나타난 호출',
@@ -204,8 +205,9 @@ def overview_text(record, entry, pseudo, overview):
         lines.append('  ' + name + ': ' + str(coverage['status']) + ' ' + _display(coverage['issues']))
     for issue in overview['issues'] + (pseudo or {}).get('status', {}).get('issues', []):
         lines.append('  ' + str(issue))
-    if (pseudo or {}).get('fallback_reason'):
-        lines.append('  Go 표현 제한: ' + str(pseudo['fallback_reason']))
+    reason = record.get('fallback_reason') or (pseudo or {}).get('fallback_reason')
+    if reason:
+        lines.append('  Go 표현 제한: ' + str(reason))
     lines += ['  source_map.json: 코드 행에서 PC, IR, 원본 바이트 증거로 연결',
               '  assembly.txt와 cfg.json: 기계어 해석과 코드 수집 범위',
               '  ../../../evidence.json: 원본 바이트와 core 파일 오프셋',

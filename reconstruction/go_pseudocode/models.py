@@ -47,6 +47,7 @@ class GoFunction:
     line_map: list = field(default_factory=list)
     source_map: dict = field(default_factory=dict)
     presentation: dict = field(default_factory=dict)
+    source_status: dict = field(default_factory=dict)
     def fallback(self,reason):
         self.mode='machine_fallback';self.fallback_reason=reason;self.status.coverage=False
         if reason not in self.status.issues:self.status.issues.append(reason)

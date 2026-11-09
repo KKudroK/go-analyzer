@@ -52,16 +52,23 @@ def build_cfg(function_code, instructions, *, budget):
     leaders, visited, queue = set(), set(), deque()
     limited = False
 
-    def lead(address):
+    def record_limit(exc, pc):
         nonlocal limited
+        limited = True
+        if str(exc) not in result.issues:
+            result.issues.append(str(exc))
+        event = dict(exc.event or dict(stage='cfg', reason=str(exc)), pc=pc)
+        result.budget_events.append(event)
+
+    def lead(address):
         if address in leaders:
             return
         try:
             budget.take('blocks')
         except GraphLimitExceeded as exc:
-            limited = True
-            if str(exc) not in result.issues:
-                result.issues.append(str(exc))
+            record_limit(exc, address)
+            result.unexplored_targets.append(dict(pc=address, target=address,
+                                                  kind='block_entry', reason=str(exc)))
             return
         leaders.add(address)
         queue.append(address)
@@ -98,22 +105,32 @@ def build_cfg(function_code, instructions, *, budget):
             address = ins.end
         result.blocks.append(BasicBlock(start, ins.end, ids, ins.control))
     block_starts = {b.start for b in result.blocks}
-    try:
-        for block in result.blocks:
-            ins = by_address[block.instructions[-1]]
-            for kind,target,status,reason,condition in successors(ins):
-                budget.take('edges')
-                # A containing block is insufficient: a refused backward leader
-                # may be inside it, but jumping to its start changes control flow.
-                destination = target if status == 'resolved' and target in block_starts else None
-                if status == 'resolved' and destination is None:
-                    status,reason = 'unresolved','block_limit'
-                result.edges.append(ControlEdge(block.start, ins.address, kind, target,
-                                                destination, status, reason, condition))
-    except GraphLimitExceeded as exc:
-        limited = True
-        result.issues.append(str(exc))
-    result.unreachable_instructions = [a for a in starts if a not in owner]
+    edge_limit = None
+    for block in result.blocks:
+        ins = by_address[block.instructions[-1]]
+        for kind,target,status,reason,condition in successors(ins):
+            if edge_limit is None:
+                try:
+                    budget.take('edges')
+                except GraphLimitExceeded as exc:
+                    record_limit(exc, ins.address)
+                    edge_limit = str(exc)
+            if edge_limit is not None:
+                result.unexplored_targets.append(dict(pc=ins.address, target=target,
+                    kind=kind, source_block=block.start, reason=edge_limit))
+                continue
+            # A containing block is insufficient: a refused backward leader
+            # may be inside it, but jumping to its start changes control flow.
+            destination = target if status == 'resolved' and target in block_starts else None
+            if status == 'resolved' and destination is None:
+                status,reason = 'unresolved','block_limit'
+            result.edges.append(ControlEdge(block.start, ins.address, kind, target,
+                                            destination, status, reason, condition))
+    remaining = [a for a in starts if a not in owner]
+    if limited:
+        result.unexplored_instructions = remaining
+    else:
+        result.unreachable_instructions = remaining
     result.processing_complete = instructions.complete and not limited
     result.cfg_closed = (result.processing_complete and bool(result.blocks)
                          and all(e.status == 'resolved' for e in result.edges))
