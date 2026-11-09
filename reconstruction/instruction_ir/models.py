@@ -50,6 +50,7 @@ class IRFunction:
     edges: list = field(default_factory=list)
     status: StageStatus = field(default_factory=StageStatus)
     excluded_instructions: list = field(default_factory=list)
+    source_status: dict = field(default_factory=dict)
     def to_dict(self):return dict(identity=list(self.identity),function=self.function,session_token=self.session_token,
         instructions=[i.to_dict() for i in self.instructions],blocks=self.blocks,edges=self.edges,
-        status=self.status.to_dict(),excluded_instructions=self.excluded_instructions)
+        status=self.status.to_dict(),excluded_instructions=self.excluded_instructions,source_status=self.source_status)

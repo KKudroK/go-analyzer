@@ -19,7 +19,9 @@ class GraphLimits:
 
 
 class GraphLimitExceeded(Exception):
-    pass
+    def __init__(self, reason, *, event=None):
+        super().__init__(reason)
+        self.event = event
 
 
 @dataclass
@@ -27,17 +29,81 @@ class GraphBudget:
     limits: GraphLimits = field(default_factory=GraphLimits)
     used: dict = field(default_factory=dict)
     stops: list = field(default_factory=list)
+    metered_kinds: frozenset = field(default_factory=frozenset)
+    events: list = field(default_factory=list)
+    _functions: dict = field(default_factory=dict, init=False, repr=False)
+    _event_keys: set = field(default_factory=set, init=False, repr=False)
+
+    def __post_init__(self):
+        self.metered_kinds = frozenset(self.metered_kinds)
+        if not self.metered_kinds <= {'blocks', 'edges'}:
+            raise ValueError('only CFG blocks and edges may be metered')
+
+    def _reject(self, kind, *, used, limit, scope, identity):
+        reason = kind + '_limit'
+        event = dict(stage='cfg' if kind in ('blocks', 'edges') else 'control_flow',
+                     scope=scope, identity=list(identity) if identity is not None else None,
+                     kind=kind, used=used, requested=1, limit=limit, reason=reason)
+        key = (kind, scope, identity, used, limit)
+        if key not in self._event_keys:
+            self._event_keys.add(key)
+            self.events.append(event)
+        if reason not in self.stops:
+            self.stops.append(reason)
+        raise GraphLimitExceeded(reason, event=event)
+
+    def take(self, kind, *, identity=None):
+        limit = getattr(self.limits, 'max_' + kind)
+        if kind not in self.metered_kinds and self.used.get(kind, 0) >= limit:
+            self._reject(kind, used=self.used.get(kind, 0), limit=limit, scope='global', identity=identity)
+        self.used[kind] = self.used.get(kind, 0) + 1
+
+    def for_function(self, identity, *, instruction_count):
+        if type(instruction_count) is not int or instruction_count < 0:
+            raise ValueError('invalid function instruction count')
+        identity = tuple(identity)
+        if identity not in self._functions:
+            self._functions[identity] = FunctionGraphBudget(self, identity, instruction_count)
+        account = self._functions[identity]
+        if account.instruction_count != instruction_count:
+            raise ValueError('function graph instruction count changed')
+        return account
+
+    def summary(self):
+        return dict(used=dict(self.used), limits=asdict(self.limits), stops=list(self.stops),
+                    metered_kinds=sorted(self.metered_kinds),
+                    limit_semantics='metered kinds are reference thresholds; other kinds are hard limits',
+                    events=list(self.events),
+                    functions=[self._functions[k].summary() for k in sorted(self._functions)])
+
+
+@dataclass
+class FunctionGraphBudget:
+    parent: GraphBudget
+    identity: tuple
+    instruction_count: int
+    used: dict = field(default_factory=dict)
+    events: list = field(default_factory=list)
+
+    @property
+    def limits(self):
+        return dict(blocks=self.instruction_count, edges=2 * self.instruction_count)
 
     def take(self, kind):
-        if self.used.get(kind, 0) >= getattr(self.limits, 'max_' + kind):
-            reason = kind + '_limit'
-            if reason not in self.stops:
-                self.stops.append(reason)
-            raise GraphLimitExceeded(reason)
+        try:
+            if kind in self.limits and self.used.get(kind, 0) >= self.limits[kind]:
+                self.parent._reject(kind, used=self.used.get(kind, 0), limit=self.limits[kind],
+                                    scope='function', identity=self.identity)
+            self.parent.take(kind, identity=self.identity)
+        except GraphLimitExceeded as exc:
+            if exc.event not in self.events:
+                self.events.append(exc.event)
+            raise
         self.used[kind] = self.used.get(kind, 0) + 1
 
     def summary(self):
-        return dict(used=dict(self.used), limits=asdict(self.limits), stops=list(self.stops))
+        return dict(identity=list(self.identity), instruction_count=self.instruction_count,
+                    limits=self.limits, used=dict(self.used), events=list(self.events))
 
 
 @dataclass
@@ -117,6 +183,9 @@ class FunctionFlow:
     processing_complete: bool = False
     cfg_closed: bool = False
     issues: list = field(default_factory=list)
+    budget_events: list = field(default_factory=list)
+    unexplored_instructions: list = field(default_factory=list)
+    unexplored_targets: list = field(default_factory=list)
 
     @property
     def key(self):
@@ -128,6 +197,8 @@ class FunctionFlow:
                     annotations=self.annotations, code_evidence=self.code_evidence,
                     blocks=[b.to_dict() for b in self.blocks], edges=[e.to_dict() for e in self.edges],
                     unreachable_instructions=self.unreachable_instructions,
+                    unexplored_instructions=self.unexplored_instructions,
+                    unexplored_targets=self.unexplored_targets,budget_events=self.budget_events,
                     structured_complete=self.structured_complete, processing_complete=self.processing_complete,
                     cfg_closed=self.cfg_closed, issues=self.issues)
 

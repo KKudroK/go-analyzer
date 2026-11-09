@@ -156,7 +156,9 @@ def connect(function, ir, df, machine, index, *, budget):
                 if findings:notes.append('findings '+', '.join(str(f) for f in sorted(findings)))
                 names=sorted({index.call_names[function.identity,p] for p in pcs if (function.identity,p) in index.call_names})
                 if names:notes.append('call '+', '.join(n.replace('\n',' ').replace('\r',' ') for n in names))
-                if notes:lines[number-1]+=' // '+'; '.join(notes)
+                # Presentation annotations are metadata, not recovered code.
+                # Keeping the same lines preserves all PC/IR and byte links.
+                row['annotations']=notes
         # Do not publish partial text with a stale line map on budget failure.
         function.text='\n'.join(lines);function.line_map=new_maps
         fallback=function.mode=='machine_fallback'

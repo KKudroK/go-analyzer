@@ -7,9 +7,12 @@ from .models import GoFunction,GoNode
 def build_function(ir,df,*,budget):
     if ir.identity!=df.identity or ir.session_token!=df.session_token:raise ValueError('Go builder input/session mismatch')
     result=GoFunction(ir.identity,ir.session_token,df.revision,ir.function['name'],ir.function['entry_pc'])
+    result.source_status=deepcopy(ir.source_status)
     result.source_cfg=deepcopy(dict(blocks=ir.blocks,edges=ir.edges));result.presentation_cfg=deepcopy(result.source_cfg)
     result.status.convergence=df.status.convergence
-    if df.status.convergence is not True:return result.fallback('dataflow_not_converged')
+    if ir.source_status.get('budget_events'):return result.fallback('cfg_budget_exceeded')
+    if df.status.convergence is not True:
+        return result.fallback('dataflow_not_converged' if df.iterations else 'dataflow_not_started')
     if not ir.status.processing or not df.status.processing:return result.fallback('incomplete_instruction_or_control_flow')
     if not df.bindings_status.complete:return result.fallback('incomplete_effect_or_phi_bindings')
     active=set(df.block_inputs);instructions={i.pc:i for i in ir.instructions}
