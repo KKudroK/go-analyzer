@@ -36,7 +36,10 @@ def recover_variables(function,df,*,budget):
             if e['op']=='phi' and e['width']>0:variable(ident,'phi')
         for n in defs:
             for ident in n.data['outputs'].values():
-                if ident in live and (reused[n.data['target']]>1 or len(uses[ident])>1 or ident in phi_operands):
+                compact=bool(function.presentation)
+                constant=values[ident].get('constant') is not None
+                if compact and exprs.get(ident,{}).get('op')=='alias':continue
+                if ident in live and not (compact and constant) and ((not compact and reused[n.data['target']]>1) or len(uses[ident])>1 or ident in phi_operands):
                     variable(ident);n.data['materialize']=ident
         copies=defaultdict(list);entry=[];source_edges=function.source_cfg['edges']
         edge_index=defaultdict(list)

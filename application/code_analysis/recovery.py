@@ -51,8 +51,10 @@ def analyze_code(memory,*,profile,stage='dataflow',scope_request=None,module_add
                 from application.go_pseudocode_recovery import recover_go_pseudocode
                 from reconstruction.go_pseudocode.types import TypeContext
                 types=session.memo('go_type_context',lambda:TypeContext.from_session(session))
+                from application.go_presentation import recover_presentation
+                presentation=session.memo('go_presentation',lambda:recover_presentation(session,flow,calls,types))
                 go=session.memo('go_pseudocode',lambda:recover_go_pseudocode(lifted,calls.dataflow_reports,calls,
-                    taint=taint,type_index=types,machine=pseudo,budget=session.advanced_budget.stage('go')))
+                    taint=taint,type_index=types,machine=pseudo,presentation=presentation,budget=session.advanced_budget.stage('go')))
         source=flow.to_dict()
         source={k:source[k] for k in ('completion','discovery','sources','analysis_scope','calls','observations',
                                       'goroutines','unmatched_selectors','unprocessed_functions','issues')}

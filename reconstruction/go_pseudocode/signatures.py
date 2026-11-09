@@ -48,19 +48,30 @@ def bind_roles(function,df,signatures,call_context,*,budget):
         original_symbol=function.name,display_symbol=display_symbol(function.name,function.identity),arguments=[],results=[])
     entries={v['detail']['machine_register']:v['id'] for v in df.values.values() if v['kind']=='entry' and v.get('detail')}
     own=eligible(rec,function.entry_pc)
+    model=function.presentation.get('signature')
+    modeled=bool(not own and (rec is None or rec.status=='unavailable') and model
+                 and model['status']=='modeled' and model['entry_pc']==function.entry_pc)
     try:
         if own:
             args=locate(rec.layout.arguments,dict(registers=entries),df.values,entry=True,budget=budget)
             function.signature.update(complete=True,abi=rec.abi,arguments=args,results=deepcopy(rec.layout.results),evidence=deepcopy(rec.evidence))
             for row in args:function.variables[row['name']]=dict(row,basis=rec.status)
+        elif modeled:
+            args=locate(model['layout']['arguments'],dict(registers=entries),df.values,entry=True,budget=budget)
+            function.signature.update(complete=True,status='modeled',abi='go_internal',arguments=args,
+                results=deepcopy(model['layout']['results']),evidence=deepcopy(model['evidence']))
+            for row in args:function.variables[row['name']]=dict(row,basis='modeled')
+            function.status.coverage=False
+            function.status.issues.append('source_prototype_used_for_presentation')
         returns={r['pc']:r for r in df.returns};calls={c['pc']:c for c in df.calls}
         contexts={c['pc']:c for c in call_context if tuple(c.get('identity',()))==df.identity}
         for node in function.nodes:
             pc=node.data.get('pc')
             if node.kind=='return' and pc in returns:
-                row=returns[pc];node.data.update(role='go_return' if own else 'machine_return',return_pc=row['return_address']['value'],
+                row=returns[pc];node.data.update(role='go_return' if own or modeled else 'machine_return',return_pc=row['return_address']['value'],
                     caller_sp=row['caller_sp']['value'],raw_outputs=deepcopy(row['raw_register_candidates']),results=[])
                 if own:node.data['results']=locate(rec.layout.results,row['state'],df.values,entry=True,budget=budget)
+                elif modeled:node.data['results']=locate(model['layout']['results'],row['state'],df.values,entry=True,budget=budget)
             elif node.kind=='call' and pc in calls:
                 row=calls[pc];context=contexts.get(pc,{});key=tuple(context.get('summary_identity') or ())
                 sig=signatures.records.get(key);node.data.update(signature_status='unavailable',arguments=[],results=[],raw_state=deepcopy(row['incoming_state']),outgoing_state=deepcopy(row.get('outgoing_state',{})))
@@ -71,5 +82,32 @@ def bind_roles(function,df,signatures,call_context,*,budget):
                     node.data.update(signature_status=sig.status,callee_identity=list(key),signature_evidence=deepcopy(sig.evidence),
                         arguments=locate(sig.layout.arguments,row['incoming_state'],df.values,entry=False,budget=budget),
                         results=locate(sig.layout.results,row.get('outgoing_state',{}),df.values,entry=False,budget=budget))
+                target=function.presentation.get('calls',{}).get(pc)
+                if target:
+                    node.data['callee_symbol']=target['symbol']
+                    node.data['call_presentation']=deepcopy(target)
+                    # Preserve a conflicting/incomplete actual type binding.
+                    actual=signatures.records.get(tuple(target['identity']))
+                    if (node.data['signature_status']=='unavailable' and target.get('layout')
+                            and (actual is None or actual.status=='unavailable')):
+                        node.data.update(signature_status='modeled',callee_identity=target['identity'],
+                            signature_evidence=deepcopy(target['evidence']),
+                            arguments=locate(target['layout']['arguments'],row['incoming_state'],df.values,entry=False,budget=budget),
+                            results=locate(target['layout']['results'],row.get('outgoing_state',{}),df.values,entry=False,budget=budget))
+                        function.status.coverage=False
+                        if 'source_prototype_used_for_presentation' not in function.status.issues:
+                            function.status.issues.append('source_prototype_used_for_presentation')
+        if function.presentation:
+            from collections import Counter
+            counters=Counter()
+            for node in function.nodes:
+                if node.kind!='call':continue
+                for row in node.data.get('results',[]):
+                    label=row['type'].get('display_name','')
+                    prefix='err' if label=='error' else 'str' if row['type']['kind']=='string' else 'result'
+                    for suffix,name in (('.File','file'),('.Cmd','cmd'),('.TCPConn','conn'),('.TCPListener','listener')):
+                        if label.endswith(suffix):prefix=name
+                    row['name']=prefix+str(counters[prefix]);counters[prefix]+=1
+                    row['basis']=node.data['signature_status']
     except AdvancedLimit as exc:return function.fallback(str(exc))
     return function

@@ -18,16 +18,19 @@ def bind_types(function,type_index,*,budget):
     if function.mode=='machine_fallback':return function
     facts={};groups=[]
     try:
-        for row in function.signature.get('arguments',[]):
+        role_rows=list(function.signature.get('arguments',[]))
+        if function.presentation:
+            role_rows.extend(row for node in function.nodes if node.kind=='call' for row in node.data.get('results',[]))
+        for row in role_rows:
             comps=row['components'];kind=row['type']['kind']
             if row['storage']!='registers':continue
             if kind in ('string','slice') and len(comps)==(2 if kind=='string' else 3):
-                groups.append(dict(name=row['name'],kind=kind,basis=function.signature['status'],components=deepcopy(comps)))
+                groups.append(dict(name=row['name'],kind=kind,basis=row.get('basis',function.signature['status']),components=deepcopy(comps)))
             for c in comps:
                 budget.take('go_nodes');v=c.get('value')
                 if v is None:continue
                 facts[v]=dict(base_name=row['name'],kind=kind,target_type=row['type'].get('target_type'),offset=0,
-                    component=c.get('component'),component_offset=c['offset'],basis=function.signature['status'],type=deepcopy(row['type']))
+                    component=c.get('component'),component_offset=c['offset'],basis=row.get('basis',function.signature['status']),type=deepcopy(row['type']))
         # Facts flow through exact-width copies and unanimous phi inputs. They do
         # not flow through arbitrary arithmetic or byte-slot/address coincidences.
         def copy_fact(root):
@@ -53,6 +56,10 @@ def bind_types(function,type_index,*,budget):
                 if ident in facts:continue
                 operands=e['args'];fact=None
                 if e['op'] in ('alias','phi') and operands:fact=copy_fact(ident)
+                elif function.presentation and e['op']=='load':
+                    source=(function.values[ident].get('detail') or {}).get('passthrough')
+                    if source in facts and function.values[source]['width']==e['width']:
+                        fact=facts[source]
                 elif e['op'] in ('add','sub') and len(operands)==2 and operands[0] in facts:
                     delta=function.values[operands[1]].get('constant');candidate=facts[operands[0]]
                     if candidate['kind']=='ptr' and delta is not None and 0<=delta<1<<31:

@@ -14,7 +14,7 @@ from reconstruction.go_pseudocode.runtime_folds import fold_runtime
 from reconstruction.go_pseudocode.evidence import EvidenceIndex,connect
 
 
-def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None,taint=None,type_index=None,machine=None):
+def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None,taint=None,type_index=None,machine=None,presentation=None):
     token,revision=check_revision(irs,final_dataflow,calls,{'scope':'local'})
     if signatures is not None and signatures.session_token!=token:raise ValueError('mixed Go signature session')
     if calls is not None:
@@ -33,6 +33,12 @@ def recover_go_pseudocode(irs,final_dataflow,calls=None,*,budget,signatures=None
     for ir in irs:
         budget=stage_budget.for_function(ir.identity)
         df=final_dataflow[ir.identity];f=build_function(ir,df,budget=budget)
+        if presentation is not None:
+            from copy import deepcopy
+            context=presentation.get(ir.identity,{})
+            if context and (context.get('session_token')!=token or tuple(context.get('identity',()))!=ir.identity):
+                raise ValueError('Go presentation input/session mismatch')
+            f.presentation=deepcopy(context)
         bind_roles(f,df,signatures,[] if calls is None else calls.call_context,budget=budget)
         simplify(f,budget=budget);recover_variables(f,df,budget=budget);bind_types(f,type_index,budget=budget)
         structure(f,budget=budget);fold_runtime(f,calls,budget=budget);render_function(f,budget=budget)

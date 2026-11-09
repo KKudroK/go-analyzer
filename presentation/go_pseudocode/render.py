@@ -55,7 +55,9 @@ class Expressions:
         def cast(x,t):
             if x[1].startswith('*') or t.startswith('word'):self.unknown=True
             return convert(x,t)
-        def par(s):return '('+s+')'
+        def par(s):
+            if self.function.presentation and (s.isidentifier() or s.isdecimal()):return s
+            return '('+s+')'
         if op=='alias':return a[0]
         if w not in (1,8,16,32,64):
             self.unknown=True;return 'machine_'+op+str(w)+'('+', '.join(x[0] for x in a)+')',ty

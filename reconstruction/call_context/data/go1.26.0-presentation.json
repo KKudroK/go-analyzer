@@ -1,0 +1,1363 @@
+{
+  "basis": "standard_library_source_prototype_not_binary_type_proof",
+  "functions": {
+    "bytes.Equal": {
+      "arguments": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        },
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        }
+      ],
+      "line": 20,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "bool",
+          "name": "bool"
+        }
+      ],
+      "sha256": "2228844174e0f9b5e751bade463cb9ad5f0cd8ef209f5cabcb3cc18d8844438c",
+      "source": "bytes/bytes.go",
+      "variadic": false
+    },
+    "fmt.Printf": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "slice",
+          "name": "[]any"
+        }
+      ],
+      "line": 232,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "57250462a0d06d61f124b4530493bcdd150e9de29600bd60347e1c74457ac8a1",
+      "source": "fmt/print.go",
+      "variadic": true
+    },
+    "fmt.Println": {
+      "arguments": [
+        {
+          "kind": "slice",
+          "name": "[]any"
+        }
+      ],
+      "line": 314,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "57250462a0d06d61f124b4530493bcdd150e9de29600bd60347e1c74457ac8a1",
+      "source": "fmt/print.go",
+      "variadic": true
+    },
+    "fmt.Sprintf": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "slice",
+          "name": "[]any"
+        }
+      ],
+      "line": 237,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "57250462a0d06d61f124b4530493bcdd150e9de29600bd60347e1c74457ac8a1",
+      "source": "fmt/print.go",
+      "variadic": true
+    },
+    "net.(*TCPListener).AcceptTCP": {
+      "arguments": [],
+      "line": 370,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*net.TCPListener"
+      },
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*net.TCPConn"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0c3392bd7c2966f894e01ea27514623cf09dc2660e426049219f7e5ee3ec0f74",
+      "source": "net/tcpsock.go",
+      "variadic": false
+    },
+    "net.(*TCPListener).Close": {
+      "arguments": [],
+      "line": 396,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*net.TCPListener"
+      },
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0c3392bd7c2966f894e01ea27514623cf09dc2660e426049219f7e5ee3ec0f74",
+      "source": "net/tcpsock.go",
+      "variadic": false
+    },
+    "net.(*conn).Close": {
+      "arguments": [],
+      "line": 216,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*net.conn"
+      },
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "35a3d5047c156a1395c4c197fad5a99e123567a12ae7bc08ba7d5c723281ae03",
+      "source": "net/net.go",
+      "variadic": false
+    },
+    "net.(*conn).Read": {
+      "arguments": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        }
+      ],
+      "line": 192,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*net.conn"
+      },
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "35a3d5047c156a1395c4c197fad5a99e123567a12ae7bc08ba7d5c723281ae03",
+      "source": "net/net.go",
+      "variadic": false
+    },
+    "net.(*conn).Write": {
+      "arguments": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        }
+      ],
+      "line": 204,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*net.conn"
+      },
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "35a3d5047c156a1395c4c197fad5a99e123567a12ae7bc08ba7d5c723281ae03",
+      "source": "net/net.go",
+      "variadic": false
+    },
+    "net.DialTCP": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "ptr",
+          "name": "*net.TCPAddr"
+        },
+        {
+          "kind": "ptr",
+          "name": "*net.TCPAddr"
+        }
+      ],
+      "line": 317,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*net.TCPConn"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0c3392bd7c2966f894e01ea27514623cf09dc2660e426049219f7e5ee3ec0f74",
+      "source": "net/tcpsock.go",
+      "variadic": false
+    },
+    "net.ListenTCP": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "ptr",
+          "name": "*net.TCPAddr"
+        }
+      ],
+      "line": 450,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*net.TCPListener"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0c3392bd7c2966f894e01ea27514623cf09dc2660e426049219f7e5ee3ec0f74",
+      "source": "net/tcpsock.go",
+      "variadic": false
+    },
+    "net.dialTCP": {
+      "arguments": [
+        {
+          "kind": "interface",
+          "name": "context.Context"
+        },
+        {
+          "kind": "ptr",
+          "name": "*net.Dialer"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "ptr",
+          "name": "*net.TCPAddr"
+        },
+        {
+          "kind": "ptr",
+          "name": "*net.TCPAddr"
+        }
+      ],
+      "line": 321,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*net.TCPConn"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0c3392bd7c2966f894e01ea27514623cf09dc2660e426049219f7e5ee3ec0f74",
+      "source": "net/tcpsock.go",
+      "variadic": false
+    },
+    "os.(*File).Close": {
+      "arguments": [],
+      "line": 19,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os.File"
+      },
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "c593da88d12e3991ba6cf488da81f29e0907b34e2bc8a0501202578fb7405a26",
+      "source": "os/file_posix.go",
+      "variadic": false
+    },
+    "os.(*File).Fd": {
+      "arguments": [],
+      "line": 725,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os.File"
+      },
+      "results": [
+        {
+          "kind": "uintptr",
+          "name": "uintptr"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.(*File).Name": {
+      "arguments": [],
+      "line": 63,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os.File"
+      },
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.(*File).Read": {
+      "arguments": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        }
+      ],
+      "line": 140,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os.File"
+      },
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.(*File).Write": {
+      "arguments": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        }
+      ],
+      "line": 211,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os.File"
+      },
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.(*File).WriteString": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 319,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os.File"
+      },
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.Create": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 399,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*os.File"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.CreateTemp": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 35,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*os.File"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "a337c2a6dc2e4368b2dc0015ea7c0b935b68b14885a0771a6cbe27e588c2cd16",
+      "source": "os/tempfile.go",
+      "variadic": false
+    },
+    "os.Exit": {
+      "arguments": [
+        {
+          "kind": "int",
+          "name": "int"
+        }
+      ],
+      "line": 62,
+      "receiver": null,
+      "results": [],
+      "sha256": "54ed65b25fe5251adb4b7799117f38ba0b2176610f2d21b333a7a5745e988200",
+      "source": "os/proc.go",
+      "variadic": false
+    },
+    "os.Getenv": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 101,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "e7eb15de93fccf8c0706285c350f32eab6c4a1f752bb8594ce7da3a0215ee92b",
+      "source": "os/env.go",
+      "variadic": false
+    },
+    "os.Getpid": {
+      "arguments": [],
+      "line": 239,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        }
+      ],
+      "sha256": "b41760eafad2ed3e1cf68ad75823c222ba2f78d683cc25e81fb8eb4f96873d2f",
+      "source": "os/exec.go",
+      "variadic": false
+    },
+    "os.Mkdir": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "uint32",
+          "name": "os.FileMode"
+        }
+      ],
+      "line": 327,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.MkdirAll": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "uint32",
+          "name": "os.FileMode"
+        }
+      ],
+      "line": 19,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "a901784cb6abfb4817a379bdc909f42090b9cc5e49a6b2dac5c06ee6e844966a",
+      "source": "os/path.go",
+      "variadic": false
+    },
+    "os.Open": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 389,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*os.File"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.OpenFile": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "uint32",
+          "name": "os.FileMode"
+        }
+      ],
+      "line": 410,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*os.File"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.Pipe": {
+      "arguments": [],
+      "line": 13,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*os.File"
+        },
+        {
+          "kind": "ptr",
+          "name": "*os.File"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "40080f961b8a6848640f344494f843b0612b9074943f719c6485ec305ab03ef1",
+      "source": "os/pipe2_unix.go",
+      "variadic": false
+    },
+    "os.ReadFile": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 867,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os.Remove": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 356,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "20d35745f91a2a7e7538d2836a802a05206d451efd605ac7d7023a322216c740",
+      "source": "os/file_unix.go",
+      "variadic": false
+    },
+    "os.RemoveAll": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 73,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "a901784cb6abfb4817a379bdc909f42090b9cc5e49a6b2dac5c06ee6e844966a",
+      "source": "os/path.go",
+      "variadic": false
+    },
+    "os.Setenv": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 119,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "e7eb15de93fccf8c0706285c350f32eab6c4a1f752bb8594ce7da3a0215ee92b",
+      "source": "os/env.go",
+      "variadic": false
+    },
+    "os.WriteFile": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        },
+        {
+          "kind": "uint32",
+          "name": "os.FileMode"
+        }
+      ],
+      "line": 935,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "fc7641662341ea9c9871d62fa4eb54613471e224d112955fcc244932a55e6a39",
+      "source": "os/file.go",
+      "variadic": false
+    },
+    "os/exec.(*Cmd).CombinedOutput": {
+      "arguments": [],
+      "line": 1037,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os/exec.Cmd"
+      },
+      "results": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0bbfd988045f66e78e7416a1a0d47016ea966c65323d2c6ca7a18cdf4b7b5df0",
+      "source": "os/exec/exec.go",
+      "variadic": false
+    },
+    "os/exec.(*Cmd).Output": {
+      "arguments": [],
+      "line": 1014,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os/exec.Cmd"
+      },
+      "results": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0bbfd988045f66e78e7416a1a0d47016ea966c65323d2c6ca7a18cdf4b7b5df0",
+      "source": "os/exec/exec.go",
+      "variadic": false
+    },
+    "os/exec.(*Cmd).Run": {
+      "arguments": [],
+      "line": 628,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os/exec.Cmd"
+      },
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0bbfd988045f66e78e7416a1a0d47016ea966c65323d2c6ca7a18cdf4b7b5df0",
+      "source": "os/exec/exec.go",
+      "variadic": false
+    },
+    "os/exec.(*Cmd).Start": {
+      "arguments": [],
+      "line": 641,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os/exec.Cmd"
+      },
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0bbfd988045f66e78e7416a1a0d47016ea966c65323d2c6ca7a18cdf4b7b5df0",
+      "source": "os/exec/exec.go",
+      "variadic": false
+    },
+    "os/exec.(*Cmd).Wait": {
+      "arguments": [],
+      "line": 922,
+      "receiver": {
+        "kind": "ptr",
+        "name": "*os/exec.Cmd"
+      },
+      "results": [
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "0bbfd988045f66e78e7416a1a0d47016ea966c65323d2c6ca7a18cdf4b7b5df0",
+      "source": "os/exec/exec.go",
+      "variadic": false
+    },
+    "os/exec.Command": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "slice",
+          "name": "[]string"
+        }
+      ],
+      "line": 404,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*os/exec.Cmd"
+        }
+      ],
+      "sha256": "0bbfd988045f66e78e7416a1a0d47016ea966c65323d2c6ca7a18cdf4b7b5df0",
+      "source": "os/exec/exec.go",
+      "variadic": true
+    },
+    "os/exec.CommandContext": {
+      "arguments": [
+        {
+          "kind": "interface",
+          "name": "context.Context"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "slice",
+          "name": "[]string"
+        }
+      ],
+      "line": 484,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*os/exec.Cmd"
+        }
+      ],
+      "sha256": "0bbfd988045f66e78e7416a1a0d47016ea966c65323d2c6ca7a18cdf4b7b5df0",
+      "source": "os/exec/exec.go",
+      "variadic": true
+    },
+    "runtime.chanrecv1": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.hchan"
+        },
+        {
+          "kind": "unsafe.Pointer",
+          "name": "unsafe.Pointer"
+        }
+      ],
+      "line": 508,
+      "receiver": null,
+      "results": [],
+      "sha256": "65b95334e2688452efaa5ebf0dde2b94052d383ed0f281658a9a8bc20a948838",
+      "source": "runtime/chan.go",
+      "variadic": false
+    },
+    "runtime.chansend1": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.hchan"
+        },
+        {
+          "kind": "unsafe.Pointer",
+          "name": "unsafe.Pointer"
+        }
+      ],
+      "line": 160,
+      "receiver": null,
+      "results": [],
+      "sha256": "65b95334e2688452efaa5ebf0dde2b94052d383ed0f281658a9a8bc20a948838",
+      "source": "runtime/chan.go",
+      "variadic": false
+    },
+    "runtime.concatstring2": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.tmpBuf"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 65,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "ba5aca9b7febcacdbe0e49c308768d79e09da1b2ddd4184e973d9f0c33b95c75",
+      "source": "runtime/string.go",
+      "variadic": false
+    },
+    "runtime.concatstring3": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.tmpBuf"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 69,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "ba5aca9b7febcacdbe0e49c308768d79e09da1b2ddd4184e973d9f0c33b95c75",
+      "source": "runtime/string.go",
+      "variadic": false
+    },
+    "runtime.gopanic": {
+      "arguments": [
+        {
+          "kind": "interface",
+          "name": "any"
+        }
+      ],
+      "line": 809,
+      "receiver": null,
+      "results": [],
+      "sha256": "4951c11983710ee957881d230290aa8cb130a873d83c55c86a0e4c7ecd35d190",
+      "source": "runtime/panic.go",
+      "variadic": false
+    },
+    "runtime.makechan": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.chantype"
+        },
+        {
+          "kind": "int",
+          "name": "int"
+        }
+      ],
+      "line": 75,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.hchan"
+        }
+      ],
+      "sha256": "65b95334e2688452efaa5ebf0dde2b94052d383ed0f281658a9a8bc20a948838",
+      "source": "runtime/chan.go",
+      "variadic": false
+    },
+    "runtime.makeslice": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime._type"
+        },
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "int",
+          "name": "int"
+        }
+      ],
+      "line": 102,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "unsafe.Pointer",
+          "name": "unsafe.Pointer"
+        }
+      ],
+      "sha256": "90e3cf05f3c055780fe5b8b9b1cdda27dbc5a4956c49c152fd8935b0c96375e0",
+      "source": "runtime/slice.go",
+      "variadic": false
+    },
+    "runtime.newobject": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime._type"
+        }
+      ],
+      "line": 2208,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "unsafe.Pointer",
+          "name": "unsafe.Pointer"
+        }
+      ],
+      "sha256": "b4f761f608069f8212a37da84d9329b0d97170927eea7adff673b0577f58a1fc",
+      "source": "runtime/malloc.go",
+      "variadic": false
+    },
+    "runtime.newproc": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.funcval"
+        }
+      ],
+      "line": 5295,
+      "receiver": null,
+      "results": [],
+      "sha256": "b0ea864c1dd251cd9146644863ae9126ca57761dff05862dc80ab0799925fec6",
+      "source": "runtime/proc.go",
+      "variadic": false
+    },
+    "runtime.slicebytetostring": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.tmpBuf"
+        },
+        {
+          "kind": "ptr",
+          "name": "*runtime.byte"
+        },
+        {
+          "kind": "int",
+          "name": "int"
+        }
+      ],
+      "line": 139,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "ba5aca9b7febcacdbe0e49c308768d79e09da1b2ddd4184e973d9f0c33b95c75",
+      "source": "runtime/string.go",
+      "variadic": false
+    },
+    "runtime.stringtoslicebyte": {
+      "arguments": [
+        {
+          "kind": "ptr",
+          "name": "*runtime.tmpBuf"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 224,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "slice",
+          "name": "[]byte"
+        }
+      ],
+      "sha256": "ba5aca9b7febcacdbe0e49c308768d79e09da1b2ddd4184e973d9f0c33b95c75",
+      "source": "runtime/string.go",
+      "variadic": false
+    },
+    "strconv.Atoi": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 146,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "dda43e8c91d95f9dea0c46b2fec6637e5520cae099e40c5965dca0e41bbaab9e",
+      "source": "strconv/number.go",
+      "variadic": false
+    },
+    "strconv.Itoa": {
+      "arguments": [
+        {
+          "kind": "int",
+          "name": "int"
+        }
+      ],
+      "line": 214,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "dda43e8c91d95f9dea0c46b2fec6637e5520cae099e40c5965dca0e41bbaab9e",
+      "source": "strconv/number.go",
+      "variadic": false
+    },
+    "strconv.ParseInt": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "int",
+          "name": "int"
+        },
+        {
+          "kind": "int",
+          "name": "int"
+        }
+      ],
+      "line": 137,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "int64",
+          "name": "int64"
+        },
+        {
+          "kind": "interface",
+          "name": "error"
+        }
+      ],
+      "sha256": "dda43e8c91d95f9dea0c46b2fec6637e5520cae099e40c5965dca0e41bbaab9e",
+      "source": "strconv/number.go",
+      "variadic": false
+    },
+    "strings.Contains": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 62,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "bool",
+          "name": "bool"
+        }
+      ],
+      "sha256": "ba9478be775d11b6956c828ebf870a8f8e7b7318ee382834f1e741f02d1336ef",
+      "source": "strings/strings.go",
+      "variadic": false
+    },
+    "strings.HasPrefix": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 520,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "bool",
+          "name": "bool"
+        }
+      ],
+      "sha256": "ba9478be775d11b6956c828ebf870a8f8e7b7318ee382834f1e741f02d1336ef",
+      "source": "strings/strings.go",
+      "variadic": false
+    },
+    "strings.HasSuffix": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        },
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 525,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "bool",
+          "name": "bool"
+        }
+      ],
+      "sha256": "ba9478be775d11b6956c828ebf870a8f8e7b7318ee382834f1e741f02d1336ef",
+      "source": "strings/strings.go",
+      "variadic": false
+    },
+    "strings.ToLower": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 727,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "ba9478be775d11b6956c828ebf870a8f8e7b7318ee382834f1e741f02d1336ef",
+      "source": "strings/strings.go",
+      "variadic": false
+    },
+    "strings.ToUpper": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 687,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "ba9478be775d11b6956c828ebf870a8f8e7b7318ee382834f1e741f02d1336ef",
+      "source": "strings/strings.go",
+      "variadic": false
+    },
+    "strings.TrimSpace": {
+      "arguments": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "line": 1091,
+      "receiver": null,
+      "results": [
+        {
+          "kind": "string",
+          "name": "string"
+        }
+      ],
+      "sha256": "ba9478be775d11b6956c828ebf870a8f8e7b7318ee382834f1e741f02d1336ef",
+      "source": "strings/strings.go",
+      "variadic": false
+    },
+    "time.Sleep": {
+      "arguments": [
+        {
+          "kind": "int64",
+          "name": "time.Duration"
+        }
+      ],
+      "line": 14,
+      "receiver": null,
+      "results": [],
+      "sha256": "9ee80a355252f5b71e9066175eea7a7c67e75724a483ab45258d6e5b5f023507",
+      "source": "time/sleep.go",
+      "variadic": false
+    }
+  },
+  "go_version": "go1.26.0",
+  "schema_version": 1
+}

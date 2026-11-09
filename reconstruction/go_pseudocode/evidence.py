@@ -38,6 +38,9 @@ def connect(function, ir, df, machine, index, *, budget):
                     issues=[index.issue] if index.issue else [],
                     missing_annotations_are_not_absence=index.issue is not None),
                 relation='static_provenance_not_execution_trace')
+    if function.presentation:
+        result['recovery']=deepcopy(function.presentation)
+        result['machine_checkpoints']='analysis.json dataflow calls/returns; complete register and memory states retained'
     function.source_map=result
     # Shared call/taint annotations are optional to local instruction/SSA
     # provenance. Keep its links even when the annotation index is incomplete.
@@ -145,7 +148,10 @@ def connect(function, ir, df, machine, index, *, budget):
             new_maps.append(row)
             if function.mode!='machine_fallback':
                 notes=[]
-                if pcs:notes.append('PC '+', '.join(hex(p) for p in sorted(pcs)))
+                if pcs:
+                    display=sorted(pcs)
+                    if function.presentation and len(display)>2:display=[display[0],display[-1]]
+                    notes.append('PC '+', '.join(hex(p) for p in display))
                 if wids:notes.append('taint '+', '.join(sorted(wids)))
                 if findings:notes.append('findings '+', '.join(str(f) for f in sorted(findings)))
                 names=sorted({index.call_names[function.identity,p] for p in pcs if (function.identity,p) in index.call_names})
@@ -166,6 +172,8 @@ def connect(function, ir, df, machine, index, *, budget):
                 elif mapped:representation='represented_or_referenced'
                 elif fallback:representation='unmapped'
                 elif n and n.data.get('suppressed')=='dead_pure':representation='omitted_dead_pure'
+                elif n and n.data.get('suppressed')=='machine_checkpoint':representation='retained_in_machine_checkpoint'
+                elif function.presentation and n and n.kind in ('set_register','set_flag'):representation='retained_in_machine_checkpoint'
                 elif kind=='nop':representation='omitted_noop'
                 elif kind in ('branch','jump') and function.regions:representation='structured_transfer'
                 else:representation='unmapped'
