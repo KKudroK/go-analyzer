@@ -140,7 +140,7 @@ def export_functions(root, snapshot):
                       code_status=code_status, pseudocode_status=pseudo_status, files=files,
                       pseudocode_format=output['format'], fallback_reason=output['fallback_reason'],
                       unprocessed=omitted)
-        overview = overviews.for_function(ident, pseudo)
+        overview = overviews.for_function(ident, pseudo, cfg=cfg, category=category)
         files['overview'] = directory + '/overview.txt'
         text_file(folder / 'overview.txt', overview_text(record, entry, pseudo, overview))
         json_file(folder / 'metadata.json', dict(**record, function=fn, classification=classification,
